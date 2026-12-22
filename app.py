@@ -12,6 +12,10 @@ from backend.predictor import (
     get_model_status,
     predict_heart_sound,
 )
+from ui_3d.heart_viewer import (
+    build_heart_viewer_html,
+    ensure_static_heart_model,
+)
 
 
 st.set_page_config(
@@ -313,25 +317,76 @@ with hero_left:
     )
 
 with hero_right:
-    render_html(
-        f"""
-        <figure class="anatomy-plate">
-          <div class="anatomy-frame">
-            {render_heart_media("anatomy-img", "3D anatomical render of the human heart showing the aortic arch, superior and inferior vena cava, pulmonary trunk, pulmonary veins, atria, ventricles, and coronary vessels")}
-          </div>
-          <figcaption class="anatomy-caption">
-            <div class="caption-text">
-              <span class="caption-title">Human Heart &mdash; Anterior View</span>
-              <span class="caption-detail">Aorta, pulmonary trunk, ventricles &amp; coronary vessels</span>
+    glb_ready = ensure_static_heart_model()
+    with st.container(key="anatomy_3d_card", border=True):
+        st.markdown(
+            """
+            <style>
+            .st-key-anatomy_3d_card {
+                background: #FFFFFF;
+                border: 1px solid #DCE3E8 !important;
+                border-radius: 18px !important;
+                padding: 0.55rem 0.55rem 0.85rem 0.55rem !important;
+                box-shadow: 0 18px 42px -28px rgba(15, 92, 110, 0.30);
+                overflow: hidden;
+            }
+            .st-key-anatomy_3d_card iframe {
+                border-radius: 13px;
+                display: block;
+            }
+            .anatomy-attribution {
+                font-size: 11px;
+                color: #60717F;
+                padding: 6px 10px 0 10px;
+                line-height: 1.35;
+            }
+            .anatomy-attribution a {
+                color: #0F5C6E;
+                text-decoration: none;
+                font-weight: 500;
+            }
+            .anatomy-attribution a:hover {
+                text-decoration: underline;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+        if glb_ready:
+            viewer_html = build_heart_viewer_html(heart_data_uri)
+            st.iframe(
+                viewer_html,
+                width="stretch",
+                height=420,
+                alt="Interactive 3D anatomical human heart model with orbit rotation and zoom",
+            )
+        else:
+            render_html(
+                f"""
+                <div class="anatomy-frame">
+                  {render_heart_media("anatomy-img", "3D anatomical render of the human heart showing the aortic arch, superior and inferior vena cava, pulmonary trunk, pulmonary veins, atria, ventricles, and coronary vessels")}
+                </div>
+                """
+            )
+        render_html(
+            """
+            <div class="anatomy-caption" style="padding:10px 10px 0 10px;">
+              <div class="caption-text">
+                <span class="caption-title">Human Heart &mdash; Anterior View</span>
+                <span class="caption-detail">Interactive 3D model &middot; Aorta, pulmonary trunk, ventricles &amp; vessels</span>
+              </div>
+              <div class="rhythm-readout" aria-label="Reference heart rate">
+                <span class="rhythm-label"><i aria-hidden="true"></i>Live Signal</span>
+                <strong>72 <span>BPM</span></strong>
+              </div>
             </div>
-            <div class="rhythm-readout" aria-label="Reference heart rate">
-              <span class="rhythm-label"><i aria-hidden="true"></i>Live Signal</span>
-              <strong>72 <span>BPM</span></strong>
+            <div class="anatomy-attribution">
+              3D model: <a href="https://sketchfab.com/3d-models/realistic-human-heart-3f8072336ce94d18b3d0d055a1ece089" target="_blank" rel="noopener noreferrer">Realistic Human Heart</a>
+              by <a href="https://sketchfab.com/neshallads" target="_blank" rel="noopener noreferrer">neshallads</a>
+              (<a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC-BY-4.0</a>)
             </div>
-          </figcaption>
-        </figure>
-        """
-    )
+            """
+        )
 
 render_html(
     """

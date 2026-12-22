@@ -12,3 +12,6 @@ models/heart_sound_cnn.keras
 models/heart_sound_cnn_backup.keras
 models/threshold.txt
 models/threshold_backup.txt
+
+# Generated at runtime from assets/3d/realistic_human_heart.glb to avoid duplicate binaries in Git
+static/3d/
