@@ -1,16 +1,21 @@
 import base64
+import hashlib
 import html
 import io
 import wave
 from pathlib import Path
 
+import librosa
+import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
 from backend.predictor import (
+    SR,
     get_benchmark_evaluations,
     get_model_status,
     predict_heart_sound,
+    read_threshold,
 )
 from ui_3d.heart_viewer import (
     build_heart_viewer_html,
@@ -42,6 +47,159 @@ if "active_page" not in st.session_state or st.session_state["active_page"] not 
 
 if "scroll_target" not in st.session_state:
     st.session_state["scroll_target"] = None
+
+if "dw_uploader_version" not in st.session_state:
+    st.session_state["dw_uploader_version"] = 0
+
+if "dw_file_hash" not in st.session_state:
+    st.session_state["dw_file_hash"] = None
+
+if "dw_prediction" not in st.session_state:
+    st.session_state["dw_prediction"] = None
+
+
+def reset_workspace() -> None:
+    """Clear uploaded file, waveform state, and previous prediction completely."""
+    st.session_state["dw_uploader_version"] = int(st.session_state.get("dw_uploader_version", 0)) + 1
+    st.session_state["dw_file_hash"] = None
+    st.session_state["dw_prediction"] = None
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def decode_audio_for_display(file_bytes: bytes) -> dict:
+    """Decode and normalize uploaded WAV bytes solely for waveform visualization.
+
+    Uses the exact same SR=2000 mono loading and normalization as backend/predictor.py
+    without altering prediction logic.
+    """
+    if not file_bytes:
+        raise ValueError("The uploaded file is empty (0 bytes).")
+
+    native_sr = 0
+    channels = 1
+    try:
+        with wave.open(io.BytesIO(file_bytes), "rb") as wav:
+            native_sr = int(wav.getframerate())
+            channels = int(wav.getnchannels())
+    except (wave.Error, EOFError, OSError):
+        pass
+
+    try:
+        audio, loaded_sr = librosa.load(io.BytesIO(file_bytes), sr=SR, mono=True)
+    except Exception as exc:
+        raise ValueError(f"Unable to decode WAV audio file: {exc}") from exc
+
+    if len(audio) == 0:
+        raise ValueError("Audio file contains no samples.")
+
+    audio_norm = librosa.util.normalize(audio)
+    duration = float(len(audio_norm) / loaded_sr)
+
+    # Smart downsampling for smooth, responsive Plotly rendering
+    max_points = 1400
+    total = len(audio_norm)
+    if total > max_points:
+        idx = np.linspace(0, total - 1, num=max_points, dtype=int)
+        times = np.round(idx / loaded_sr, 3)
+        amps = np.round(audio_norm[idx], 4)
+    else:
+        times = np.round(np.arange(total) / loaded_sr, 3)
+        amps = np.round(audio_norm, 4)
+
+    return {
+        "times": times,
+        "amps": amps,
+        "duration": duration,
+        "sample_count": int(total),
+        "native_sr": native_sr if native_sr > 0 else int(loaded_sr),
+        "channels": channels,
+    }
+
+
+def build_real_waveform_figure(times: np.ndarray, amps: np.ndarray, duration: float) -> go.Figure:
+    """Build an interactive teal Plotly waveform from the actual uploaded recording."""
+    fig = go.Figure(
+        go.Scatter(
+            x=times,
+            y=amps,
+            mode="lines",
+            name="Normalized PCG",
+            line={"color": "#0F5C6E", "width": 1.35},
+            fill="tozeroy",
+            fillcolor="rgba(15, 92, 110, 0.11)",
+            hovertemplate="Time: %{x:.2f} s<br>Amplitude: %{y:.3f}<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#F9FCFD",
+        height=175,
+        margin=dict(l=40, r=12, t=8, b=34),
+        xaxis={
+            "title": {"text": "Time (s)", "font": {"size": 10.5, "color": "#60717F"}},
+            "range": [0, max(duration, 0.1)],
+            "showgrid": True,
+            "gridcolor": "#E6EEF1",
+            "zeroline": False,
+            "tickfont": {"size": 10, "color": "#60717F"},
+        },
+        yaxis={
+            "range": [-1.1, 1.1],
+            "showgrid": True,
+            "gridcolor": "#E6EEF1",
+            "zeroline": True,
+            "zerolinecolor": "#C5D5DC",
+            "tickfont": {"size": 10, "color": "#60717F"},
+            "tickvals": [-1, 0, 1],
+        },
+        font={"family": "Inter, Segoe UI, sans-serif"},
+        showlegend=False,
+    )
+    return fig
+
+
+def build_probability_vs_threshold_figure(abn_prob: float, threshold: float, is_normal: bool) -> go.Figure:
+    """Compact horizontal bar comparing raw abnormality probability against active threshold."""
+    pct = max(0.0, min(abn_prob * 100.0, 100.0))
+    thr_pct = threshold * 100.0
+    bar_color = "#1F6E52" if is_normal else "#B42318"
+    fig = go.Figure(
+        go.Bar(
+            x=[pct],
+            y=["P(Abnormal)"],
+            orientation="h",
+            marker={"color": bar_color, "line": {"width": 0}},
+            text=[f"{pct:.2f}%"],
+            textposition="auto",
+            textfont={"size": 11, "color": "#FFFFFF" if pct >= 18 else "#14212B"},
+            hovertemplate="Abnormal probability: %{x:.2f}%<extra></extra>",
+        )
+    )
+    fig.add_vline(
+        x=thr_pct,
+        line_width=2,
+        line_dash="dash",
+        line_color="#0F5C6E",
+        annotation_text=f"Threshold {thr_pct:.0f}%",
+        annotation_position="top",
+        annotation_font={"size": 10.5, "color": "#0F5C6E"},
+    )
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="#F4F8FA",
+        height=92,
+        margin=dict(l=8, r=12, t=24, b=20),
+        xaxis={
+            "range": [0, 100],
+            "ticksuffix": "%",
+            "showgrid": True,
+            "gridcolor": "#E2EBEF",
+            "tickfont": {"size": 10, "color": "#60717F"},
+        },
+        yaxis={"showticklabels": False},
+        showlegend=False,
+    )
+    return fig
 
 
 def go_to(page: str) -> None:
@@ -436,7 +594,15 @@ render_html(
     """
 )
 
-left, right = st.columns([1.2, 0.8], gap="large")
+left, right = st.columns([1.15, 0.85], gap="large")
+
+uploader_ver = int(st.session_state.get("dw_uploader_version", 0))
+uploader_key = f"heart_sound_upload_{uploader_ver}"
+
+file_bytes: bytes | None = None
+audio_info: dict | None = None
+audio_error: str | None = None
+audio_valid = False
 
 with left:
     with st.container(key="upload_panel", border=True):
@@ -446,73 +612,157 @@ with left:
               <span class="panel-index">01</span>
               <div>
                 <span class="panel-kicker">Audio Source</span>
-                <h3>Upload recording</h3>
+                <h3>Upload Heart Sound Recording</h3>
               </div>
+            </div>
+            <div class="dw-spec-chips" aria-label="Supported audio format specifications">
+              <span class="dw-chip"><span class="dw-chip-dot" aria-hidden="true"></span>.WAV format</span>
+              <span class="dw-chip">Max 200 MB</span>
+              <span class="dw-chip">2 kHz mono</span>
+              <span class="dw-chip">40×160 MFCC</span>
             </div>
             """
         )
 
         uploaded = st.file_uploader(
-            "Upload WAV heart sound recording",
+            "Drag and drop a WAV heart sound recording, or browse files",
             type=["wav"],
-            label_visibility="collapsed",
-            key="heart_sound_upload",
+            accept_multiple_files=False,
+            help="Upload a standard .wav phonocardiogram recording (up to 200 MB). Stereo files are automatically converted to mono at 2,000 Hz.",
+            key=uploader_key,
         )
 
-        if uploaded:
-            duration = get_duration(uploaded)
-            safe_name = html.escape(uploaded.name)
-            render_html(
-                f"""
-                <div class="audio-file-card">
-                  <div class="audio-file-icon" aria-hidden="true">
-                    <svg viewBox="0 0 20 20" fill="none">
-                      <path d="M10 3v10.5M10 13.5c0 1.4-1.1 2.5-2.5 2.5S5 14.9 5 13.5 6.1 11 7.5 11s2.5 1.1 2.5 2.5ZM10 5l6-1.5v8M16 11.5c0 1.4-1.1 2.5-2.5 2.5S11 12.9 11 11.5 12.1 9 13.5 9s2.5 1.1 2.5 2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                  </div>
-                  <div class="audio-file-info">
-                    <span class="file-kicker">WAV Recording</span>
-                    <strong>{safe_name}</strong>
-                    <span class="file-meta">{file_size(uploaded.size)} &middot; {duration_text(duration)}</span>
-                  </div>
-                  <div class="verified-mark" aria-label="File loaded">
-                    <svg viewBox="0 0 16 16" fill="none">
-                      <path d="M3.5 8.5l3 3 6-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                  </div>
-                </div>
-                """
-            )
-            st.audio(
-                uploaded,
-                format="audio/wav",
-                alt=f"Audio playback for uploaded recording {uploaded.name}",
-            )
+        if uploaded is not None:
+            file_bytes = uploaded.getvalue()
+            current_hash = hashlib.sha256(file_bytes).hexdigest()[:16]
 
-            bars = "".join(
-                f'<i style="height:{14 + ((n * 23) % 44)}px;animation-delay:{n * 0.035:.3f}s"></i>'
-                for n in range(44)
-            )
-            render_html(f'<div class="waveform" aria-hidden="true">{bars}</div>')
+            # Clear stale prediction whenever a different recording is uploaded
+            if st.session_state.get("dw_file_hash") != current_hash:
+                st.session_state["dw_file_hash"] = current_hash
+                st.session_state["dw_prediction"] = None
 
-            if st.button("Remove recording", width="stretch"):
-                st.session_state.pop("heart_sound_upload", None)
-                st.rerun()
+            try:
+                audio_info = decode_audio_for_display(file_bytes)
+                audio_valid = True
+            except Exception as exc:
+                audio_error = str(exc)
+                audio_valid = False
+                st.session_state["dw_prediction"] = None
+
+            if audio_valid and audio_info is not None:
+                safe_name = html.escape(uploaded.name)
+                dur_str = f"{audio_info['duration']:.2f} s"
+                ch_str = f"{audio_info['channels']} ch"
+                render_html(
+                    f"""
+                    <div class="audio-file-card">
+                      <div class="audio-file-icon" aria-hidden="true">
+                        <svg viewBox="0 0 20 20" fill="none">
+                          <path d="M10 3v10.5M10 13.5c0 1.4-1.1 2.5-2.5 2.5S5 14.9 5 13.5 6.1 11 7.5 11s2.5 1.1 2.5 2.5ZM10 5l6-1.5v8M16 11.5c0 1.4-1.1 2.5-2.5 2.5S11 12.9 11 11.5 12.1 9 13.5 9s2.5 1.1 2.5 2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                      </div>
+                      <div class="audio-file-info">
+                        <span class="file-kicker">Valid WAV Loaded</span>
+                        <strong>{safe_name}</strong>
+                        <span class="file-meta">{file_size(uploaded.size)} &middot; {duration_text(audio_info['duration'])} ({dur_str})</span>
+                      </div>
+                      <div class="verified-mark" aria-label="File valid and ready">
+                        <svg viewBox="0 0 16 16" fill="none">
+                          <path d="M3.5 8.5l3 3 6-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="dw-meta-grid">
+                      <div class="dw-meta-tile">
+                        <span class="dw-meta-label">File Size</span>
+                        <span class="dw-meta-value">{file_size(uploaded.size)}</span>
+                      </div>
+                      <div class="dw-meta-tile">
+                        <span class="dw-meta-label">Duration</span>
+                        <span class="dw-meta-value">{dur_str}</span>
+                      </div>
+                      <div class="dw-meta-tile">
+                        <span class="dw-meta-label">Sample Rate</span>
+                        <span class="dw-meta-value">{audio_info['native_sr']:,} Hz</span>
+                      </div>
+                      <div class="dw-meta-tile">
+                        <span class="dw-meta-label">Channels</span>
+                        <span class="dw-meta-value">{ch_str}</span>
+                      </div>
+                    </div>
+                    """
+                )
+
+                st.audio(
+                    file_bytes,
+                    format="audio/wav",
+                    alt=f"Audio playback for uploaded recording {uploaded.name}",
+                )
+
+                render_html(
+                    f"""
+                    <div class="dw-waveform-head">
+                      <span class="dw-waveform-title">Recorded PCG Waveform</span>
+                      <span class="dw-waveform-sub">Normalized 2 kHz mono &middot; {audio_info['sample_count']:,} samples</span>
+                    </div>
+                    """
+                )
+                wf_fig = build_real_waveform_figure(
+                    audio_info["times"],
+                    audio_info["amps"],
+                    audio_info["duration"],
+                )
+                st.plotly_chart(
+                    wf_fig,
+                    width="stretch",
+                    config={"displayModeBar": False},
+                    key=f"real_waveform_{current_hash}",
+                    alt=f"Actual normalized audio waveform of {uploaded.name} spanning {dur_str}",
+                )
+            else:
+                safe_err = html.escape(audio_error or "Invalid or unsupported WAV file.")
+                render_html(
+                    f"""
+                    <div class="notice-box warning" style="margin-top:8px;">
+                      <div class="notice-icon" aria-hidden="true">!</div>
+                      <div>
+                        <span class="notice-kicker">Invalid Audio File</span>
+                        <strong>Could not read this WAV recording</strong>
+                        <p>{safe_err} Please upload a valid, non-empty <code>.wav</code> file.</p>
+                      </div>
+                    </div>
+                    """
+                )
+
+            st.button(
+                "Reset / Upload Another Recording",
+                icon=":material/restart_alt:",
+                width="stretch",
+                key="dw_reset_btn",
+                on_click=reset_workspace,
+            )
         else:
+            if st.session_state.get("dw_file_hash") is not None:
+                st.session_state["dw_file_hash"] = None
+                st.session_state["dw_prediction"] = None
             render_html(
                 """
-                <div class="upload-guide">
-                  <div class="upload-icon" aria-hidden="true">
+                <div class="dw-idle-card">
+                  <div class="upload-icon" style="margin:0 auto 10px auto;" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none">
                       <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </div>
-                  <h4>Drop your WAV recording here</h4>
-                  <p>or use Browse files above</p>
-                  <span class="dropzone-spec">SUPPORTED: .WAV &middot; MAX 200 MB</span>
+                  <h4 style="margin:0 0 4px 0;font-size:14px;color:#14212B;">Ready for phonocardiogram input</h4>
+                  <p style="margin:0;font-size:12.5px;color:#60717F;">Drop a WAV file above to preview playback and its real waveform.</p>
                 </div>
                 """
             )
+
+try:
+    active_threshold_preview = read_threshold()
+except Exception:
+    active_threshold_preview = None
 
 with right:
     with st.container(key="result_panel", border=True):
@@ -522,37 +772,46 @@ with right:
               <span class="panel-index secondary">02</span>
               <div>
                 <span class="panel-kicker">AI Engine</span>
-                <h3>Screening result</h3>
+                <h3>Screening Result</h3>
               </div>
             </div>
             """
         )
 
-        predict_clicked = st.button(
-            "Predict Heart Sound",
+        analyze_clicked = st.button(
+            "Analyze Heart Sound",
             type="primary",
+            icon=":material/biotech:",
             width="stretch",
-            disabled=uploaded is None,
-            key="predict_heart_sound_btn",
+            disabled=not (audio_valid and file_bytes is not None and status_cls == "connected"),
+            key="analyze_heart_sound_btn",
         )
 
-        if predict_clicked:
-            result = None
+        if analyze_clicked and file_bytes is not None and audio_valid:
             pred_error = None
-            with st.spinner("Analyzing cardiac signal — preprocessing, extracting MFCCs, running CNN V2 inference"):
+            result = None
+            with st.status("Analyzing heart sound recording...", expanded=True) as status_box:
+                st.write("Validating audio stream (`2,000 Hz` mono)...")
+                st.write("Extracting `40 × 160` MFCC features and running CNN V2...")
                 try:
-                    result = predict_heart_sound(uploaded)
+                    result = predict_heart_sound(file_bytes)
                 except Exception as exc:
                     pred_error = str(exc)
+
+                if pred_error is not None or result is None:
+                    status_box.update(label="Analysis failed", state="error", expanded=True)
+                else:
+                    st.session_state["dw_prediction"] = result
+                    status_box.update(label="Analysis complete", state="complete", expanded=False)
 
             if pred_error is not None:
                 safe_err = html.escape(pred_error)
                 render_html(
                     f"""
-                    <div class="notice-box warning">
+                    <div class="notice-box warning" style="margin-top:10px;">
                       <div class="notice-icon" aria-hidden="true">!</div>
                       <div>
-                        <span class="notice-kicker">Audio Processing Error</span>
+                        <span class="notice-kicker">Inference Error</span>
                         <strong>Could not analyze this recording</strong>
                         <p>{safe_err}</p>
                       </div>
@@ -562,86 +821,137 @@ with right:
             elif result is None:
                 render_html(
                     """
-                    <div class="notice-box warning">
+                    <div class="notice-box warning" style="margin-top:10px;">
                       <div class="notice-icon" aria-hidden="true">i</div>
                       <div>
                         <span class="notice-kicker">Backend Connection</span>
                         <strong>Model integration required</strong>
-                        <p>The trained CNN is not connected. Verify models/heart_sound_cnn_v2.keras and models/threshold_v2.txt exist.</p>
+                        <p>Verify models/heart_sound_cnn_v2.keras and models/threshold_v2.txt exist.</p>
                       </div>
                     </div>
                     """
                 )
-            else:
-                label = str(result["label"]).strip().upper()
-                confidence = max(0.0, min(float(result["confidence"]), 1.0))
-                abn_prob = max(0.0, min(float(result.get("abnormal_probability", confidence)), 1.0))
-                threshold = float(result.get("threshold", 0.60))
-                is_normal = label == "NORMAL"
-                kind = "normal" if is_normal else "abnormal"
-                accent = "#1F6E52" if is_normal else "#9E2A3B"
-                explanation = (
-                    f"Abnormal probability: {abn_prob:.2%} (below active threshold {threshold:.3f}). "
-                    "Experimental model output — not diagnostic certainty."
-                    if is_normal
-                    else f"Abnormal probability: {abn_prob:.2%} (at or above active threshold {threshold:.3f}). "
-                    "Experimental model output — not diagnostic certainty."
-                )
 
-                gauge = go.Figure(
-                    go.Indicator(
-                        mode="gauge+number",
-                        value=confidence * 100,
-                        number={"suffix": "%", "font": {"color": accent, "size": 34}},
-                        gauge={
-                            "axis": {"range": [0, 100], "visible": False},
-                            "bar": {"color": accent, "thickness": 0.22},
-                            "bgcolor": "#EFF3F6",
-                            "borderwidth": 0,
-                        },
-                        title={
-                            "text": "PREDICTED CLASS SCORE",
-                            "font": {"size": 11, "color": "#60717F"},
-                        },
-                    )
-                )
-                gauge.update_layout(
-                    height=200,
-                    margin=dict(l=20, r=20, t=28, b=8),
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    font={"family": "Inter, Segoe UI, sans-serif"},
-                )
+        # Persist and render the active prediction across Streamlit reruns
+        persisted = st.session_state.get("dw_prediction")
+        if persisted is not None and audio_valid:
+            label = str(persisted["label"]).strip().upper()
+            confidence = max(0.0, min(float(persisted["confidence"]), 1.0))
+            abn_prob = max(0.0, min(float(persisted.get("abnormal_probability", confidence)), 1.0))
+            threshold = float(persisted.get("threshold", 0.60))
+            is_normal = label == "NORMAL"
+            kind = "normal" if is_normal else "abnormal"
+            accent = "#1F6E52" if is_normal else "#B42318"
+            status_eyebrow = "Within Normal Range" if is_normal else "Flagged Above Threshold"
+            banner_copy = (
+                "The CNN V2 abnormality score is below the active decision boundary."
+                if is_normal
+                else "The CNN V2 abnormality score is at or above the active decision boundary."
+            )
 
-                render_html(
-                    f"""
-                    <div class="prediction-result {kind}">
-                      <div class="result-kicker"><span aria-hidden="true"></span>Classification complete</div>
-                      <span class="result-meta-label">Predicted result</span>
-                      <h4>{label}</h4>
-                    </div>
-                    """
+            render_html(
+                f"""
+                <div class="dw-result-banner {kind}" role="status" aria-live="polite">
+                  <div class="dw-result-eyebrow">
+                    <span class="dw-status-dot" aria-hidden="true"></span>
+                    {status_eyebrow}
+                  </div>
+                  <div class="dw-result-heading">{label}</div>
+                  <p class="dw-result-copy">{banner_copy}</p>
+                </div>
+                """
+            )
+
+            gauge = go.Figure(
+                go.Indicator(
+                    mode="gauge+number",
+                    value=confidence * 100,
+                    number={"suffix": "%", "font": {"color": accent, "size": 32}},
+                    gauge={
+                        "axis": {"range": [0, 100], "visible": False},
+                        "bar": {"color": accent, "thickness": 0.24},
+                        "bgcolor": "#EFF3F6",
+                        "borderwidth": 0,
+                    },
+                    title={
+                        "text": "PREDICTED CLASS CONFIDENCE",
+                        "font": {"size": 10.5, "color": "#60717F"},
+                    },
                 )
-                st.plotly_chart(
-                    gauge,
-                    width="stretch",
-                    config={"displayModeBar": False},
-                    key="prediction_gauge_chart",
-                    alt=f"Predicted class {label} with model score {confidence*100:.1f}% and abnormal probability {abn_prob*100:.1f}%",
-                )
-                render_html(
-                    f'<div class="result-explanation {kind}">{html.escape(explanation)}</div>'
-                )
-        else:
+            )
+            gauge.update_layout(
+                height=168,
+                margin=dict(l=18, r=18, t=26, b=4),
+                paper_bgcolor="rgba(0,0,0,0)",
+                font={"family": "Inter, Segoe UI, sans-serif"},
+            )
+            st.plotly_chart(
+                gauge,
+                width="stretch",
+                config={"displayModeBar": False},
+                key=f"prediction_gauge_chart_{st.session_state.get('dw_file_hash')}",
+                alt=f"Predicted class {label} with confidence {confidence*100:.2f}% and abnormal probability {abn_prob*100:.2f}%",
+            )
+
+            render_html(
+                f"""
+                <div class="dw-metrics-grid">
+                  <div class="dw-metric-box">
+                    <span class="dw-metric-label">Prediction</span>
+                    <span class="dw-metric-val {kind}">{label}</span>
+                  </div>
+                  <div class="dw-metric-box">
+                    <span class="dw-metric-label">Confidence Score</span>
+                    <span class="dw-metric-val">{confidence:.2%}</span>
+                  </div>
+                  <div class="dw-metric-box">
+                    <span class="dw-metric-label">Abnormal Probability</span>
+                    <span class="dw-metric-val">{abn_prob:.2%}</span>
+                  </div>
+                  <div class="dw-metric-box">
+                    <span class="dw-metric-label">Threshold</span>
+                    <span class="dw-metric-val">{threshold:.3f}</span>
+                  </div>
+                </div>
+                """
+            )
+
+            thr_fig = build_probability_vs_threshold_figure(abn_prob, threshold, is_normal)
+            st.plotly_chart(
+                thr_fig,
+                width="stretch",
+                config={"displayModeBar": False},
+                key=f"threshold_bar_chart_{st.session_state.get('dw_file_hash')}",
+                alt=f"Abnormal probability {abn_prob*100:.2f}% compared to threshold {threshold*100:.1f}%",
+            )
+
             render_html(
                 """
-                <div class="awaiting-state">
-                  <div class="awaiting-icon" aria-hidden="true">
+                <div class="dw-disclaimer">
+                  <strong>Screening notice:</strong> Values above represent raw CNN V2 sigmoid output
+                  probabilities, <em>not</em> diagnostic certainty or clinical advice.
+                </div>
+                """
+            )
+        else:
+            thr_text = f"{active_threshold_preview:.3f}" if active_threshold_preview is not None else "Unavailable"
+            idle_title = "Ready to analyze" if audio_valid else "Waiting for valid WAV"
+            idle_msg = (
+                "Click <strong>Analyze Heart Sound</strong> above to run CNN V2 inference."
+                if audio_valid
+                else "Upload a valid WAV recording on the left to enable analysis."
+            )
+            render_html(
+                f"""
+                <div class="dw-idle-card">
+                  <div class="awaiting-icon" style="margin:0 auto 10px auto;" aria-hidden="true">
                     <svg viewBox="0 0 28 28" fill="none">
                       <path d="M2 14h6l2.5-6 4 12 3-8 2 2h6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </div>
-                  <h4>Ready for analysis</h4>
-                  <p>Upload a WAV recording to activate prediction.</p>
+                  <h4 style="margin:0 0 4px 0;font-size:14.5px;color:#14212B;">{idle_title}</h4>
+                  <p style="margin:0;font-size:12.5px;color:#60717F;">{idle_msg}</p>
+                  <div class="dw-idle-meta">CNN V2 &middot; Active threshold: <strong>{thr_text}</strong></div>
                 </div>
                 """
             )
