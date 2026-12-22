@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+training/
+.pytest_cache/
+.vscode/
+
+# Ignore old and backup model artifacts; keep only V2 production artifacts tracked
+models/heart_sound_cnn.keras
+models/heart_sound_cnn_backup.keras
+models/threshold.txt
+models/threshold_backup.txt

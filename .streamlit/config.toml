@@ -1,0 +1,169 @@
+# HeartSoundAI dual light/dark healthcare theme
+# Light mode (default): soft cream & warm white with forest green / muted emerald accents.
+# Dark mode (available in Settings): calm botanical slate with muted emerald accents.
+
+[theme]
+font = "'Instrument Sans':https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap"
+headingFont = "'Fraunces':https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&display=swap"
+baseFontSize = 15
+baseFontWeight = 400
+codeFontSize = "13px"
+headingFontSizes = ["34px", "23px", "18px", "15px", "14px", "12px"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontSize = "1.85rem"
+metricValueFontWeight = 600
+baseRadius = "14px"
+buttonRadius = "10px"
+showWidgetBorder = true
+showSidebarBorder = true
+linkUnderline = false
+paddingTop = "1.25rem"
+paddingBottom = "3rem"
+
+[theme.sidebar]
+paddingTop = "1rem"
+paddingBottom = "1.5rem"
+
+[theme.light]
+primaryColor = "#1B4332"
+backgroundColor = "#FAF7F2"
+secondaryBackgroundColor = "#F1ECE2"
+codeBackgroundColor = "#EDE7DB"
+textColor = "#18241E"
+linkColor = "#1F5A41"
+borderColor = "#DFD8CA"
+codeTextColor = "#23362C"
+greenColor = "#1F6E4A"
+greenBackgroundColor = "#E6F4EC"
+greenTextColor = "#145336"
+orangeColor = "#B45309"
+orangeBackgroundColor = "#FEF3E2"
+orangeTextColor = "#92400E"
+yellowColor = "#A16207"
+redColor = "#B42318"
+redBackgroundColor = "#FDECEC"
+redTextColor = "#912018"
+blueColor = "#2D6A4F"
+violetColor = "#4F6B5D"
+grayColor = "#5E6E66"
+chartCategoricalColors = [
+    "#1B4332",
+    "#40916C",
+    "#74C69D",
+    "#B45309",
+    "#52796F",
+    "#84A98C",
+    "#B42318",
+    "#354F52",
+]
+chartSequentialColors = [
+    "#F1F8F4",
+    "#D8F3DC",
+    "#B7E4C7",
+    "#95D5B2",
+    "#74C69D",
+    "#52B788",
+    "#40916C",
+    "#2D6A4F",
+    "#1B4332",
+    "#102A20",
+]
+chartDivergingColors = [
+    "#912018",
+    "#B42318",
+    "#D97757",
+    "#EAB38D",
+    "#F6EFE4",
+    "#DCEFE3",
+    "#95D5B2",
+    "#52B788",
+    "#2D6A4F",
+    "#1B4332",
+]
+dataframeBorderColor = "#DFD8CA"
+dataframeHeaderBackgroundColor = "#EFEAE0"
+dataframeHeaderTextColor = "#2C3E35"
+
+[theme.light.sidebar]
+backgroundColor = "#F3EFE7"
+secondaryBackgroundColor = "#E8E1D4"
+codeBackgroundColor = "#E8E1D4"
+textColor = "#18241E"
+borderColor = "#DBD3C4"
+primaryColor = "#1B4332"
+linkColor = "#1F5A41"
+codeTextColor = "#23362C"
+
+[theme.dark]
+primaryColor = "#2D6A4F"
+backgroundColor = "#111815"
+secondaryBackgroundColor = "#19241F"
+codeBackgroundColor = "#1E2B25"
+textColor = "#EDF2EE"
+linkColor = "#74C69D"
+borderColor = "#2A3A32"
+codeTextColor = "#D8F3DC"
+greenColor = "#52B788"
+greenBackgroundColor = "#183327"
+greenTextColor = "#95D5B2"
+orangeColor = "#E09145"
+orangeBackgroundColor = "#342416"
+orangeTextColor = "#F6C892"
+yellowColor = "#D9A441"
+redColor = "#E56B6F"
+redBackgroundColor = "#361C1E"
+redTextColor = "#F5B7B8"
+blueColor = "#74C69D"
+violetColor = "#95D5B2"
+grayColor = "#97AAA0"
+chartCategoricalColors = [
+    "#52B788",
+    "#95D5B2",
+    "#E09145",
+    "#74C69D",
+    "#D9A441",
+    "#E56B6F",
+    "#40916C",
+    "#B7E4C7",
+]
+chartSequentialColors = [
+    "#10241B",
+    "#163226",
+    "#1C4231",
+    "#23533E",
+    "#2D6A4F",
+    "#3B8263",
+    "#52B788",
+    "#74C69D",
+    "#95D5B2",
+    "#D8F3DC",
+]
+chartDivergingColors = [
+    "#E56B6F",
+    "#D65A5E",
+    "#C97A64",
+    "#B69A86",
+    "#232E29",
+    "#1E3B2F",
+    "#2D6A4F",
+    "#40916C",
+    "#74C69D",
+    "#B7E4C7",
+]
+dataframeBorderColor = "#2A3A32"
+dataframeHeaderBackgroundColor = "#1D2A24"
+dataframeHeaderTextColor = "#C9D8D0"
+
+[theme.dark.sidebar]
+backgroundColor = "#141D19"
+secondaryBackgroundColor = "#1E2B25"
+codeBackgroundColor = "#1E2B25"
+textColor = "#EDF2EE"
+borderColor = "#26352E"
+primaryColor = "#2D6A4F"
+linkColor = "#74C69D"
+codeTextColor = "#D8F3DC"
+
+[client]
+toolbarMode = "minimal"
