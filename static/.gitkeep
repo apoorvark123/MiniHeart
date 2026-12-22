@@ -1,0 +1,2 @@
+# Keeps static/ present on fresh clones so Streamlit registers enableStaticServing at startup.
+# Runtime 3D asset static/3d/realistic_human_heart.glb is copied automatically from assets/3d/.
