@@ -10,8 +10,14 @@ Features:
 
 from __future__ import annotations
 
+import base64
+import logging
 import shutil
 from pathlib import Path
+
+import streamlit as st
+
+logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 GLB_SOURCE_PATH = BASE_DIR / "assets" / "3d" / "realistic_human_heart.glb"
@@ -22,41 +28,82 @@ THREE_VERSION = "0.170.0"
 
 
 def ensure_static_heart_model() -> bool:
-    """Copy the tracked GLB into Streamlit's static serving directory if needed.
+    """Ensure the tracked GLB is available for Streamlit static serving.
 
     Keeps a single GLB tracked in Git (`assets/3d/realistic_human_heart.glb`)
-    while allowing the browser to stream the raw binary over HTTP with caching
-    instead of inflating every Streamlit rerun with base64 data.
+    while allowing the browser to stream the raw binary over HTTP with caching.
+    Even if copying into `static/3d/` fails (e.g., on a read-only filesystem),
+    returns True when the source GLB exists so the embedded Base64 fallback can
+    still render the real 3D model.
     """
     if not GLB_SOURCE_PATH.exists():
+        logger.warning("3D heart GLB source not found at %s", GLB_SOURCE_PATH)
         return False
 
-    STATIC_GLB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    src_stat = GLB_SOURCE_PATH.stat()
-    needs_copy = (
-        not STATIC_GLB_PATH.exists()
-        or STATIC_GLB_PATH.stat().st_size != src_stat.st_size
-        or STATIC_GLB_PATH.stat().st_mtime < src_stat.st_mtime
-    )
-    if needs_copy:
-        shutil.copy2(GLB_SOURCE_PATH, STATIC_GLB_PATH)
+    try:
+        STATIC_GLB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        src_stat = GLB_SOURCE_PATH.stat()
+        needs_copy = (
+            not STATIC_GLB_PATH.exists()
+            or STATIC_GLB_PATH.stat().st_size != src_stat.st_size
+            or STATIC_GLB_PATH.stat().st_mtime < src_stat.st_mtime
+        )
+        if needs_copy:
+            shutil.copy2(GLB_SOURCE_PATH, STATIC_GLB_PATH)
+    except OSError as exc:
+        logger.warning("Could not copy GLB into static/3d/ (will rely on Base64 fallback): %s", exc)
     return True
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def load_heart_glb_base64(path: str, mtime: float, size: int) -> str:
+    """Read and Base64-encode the real GLB once per file version for cloud fallback."""
+    _ = (mtime, size)  # part of cache key so edits invalidate cleanly
+    glb_path = Path(path)
+    if not glb_path.exists():
+        return ""
+    return base64.b64encode(glb_path.read_bytes()).decode("ascii")
 
 
 def build_heart_viewer_html(
     fallback_image_uri: str,
     *,
     force_fallback_url: str | None = None,
+    include_base64_fallback: bool = True,
+    base64_glb_override: str | None = None,
 ) -> str:
     """Return self-contained HTML for the responsive Three.js beating heart viewer.
+
+    Loading strategy:
+        1. Primary: Fetch Streamlit static URL candidates (handling srcdoc iframes,
+           subpaths, and cross-origin embeds), verify HTTP 2xx + non-HTML Content-Type
+           + binary glTF v2 magic header.
+        2. Fallback: Decode embedded Base64 GLB bytes, verify glTF v2 magic header,
+           and parse via GLTFLoader.parse().
+        3. Last resort: Static `anatomical-heart-3d.jpg` fallback image with clear
+           diagnostic error reporting.
 
     Args:
         fallback_image_uri: Base64 data URI for `assets/anatomical-heart-3d.jpg`.
         force_fallback_url: Optional override URL (useful for automated fallback tests).
+        include_base64_fallback: Whether to embed Base64 GLB bytes as fallback.
+        base64_glb_override: Optional Base64 string override (for automated tests).
     """
     glb_rel_url = force_fallback_url if force_fallback_url is not None else STATIC_GLB_REL_URL
+    strict_force_url = "true" if force_fallback_url is not None else "false"
     safe_fallback = fallback_image_uri.replace('"', "&quot;")
-    safe_glb_rel = glb_rel_url.replace('"', '\\"')
+    safe_glb_rel = glb_rel_url.replace("\\", "\\\\").replace('"', '\\"')
+
+    b64_glb = ""
+    if base64_glb_override is not None:
+        b64_glb = base64_glb_override
+    elif include_base64_fallback and GLB_SOURCE_PATH.exists():
+        st_info = GLB_SOURCE_PATH.stat()
+        b64_glb = load_heart_glb_base64(
+            str(GLB_SOURCE_PATH),
+            st_info.st_mtime,
+            st_info.st_size,
+        )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -549,11 +596,34 @@ def build_heart_viewer_html(
   </div>
 </div>
 
+<!-- Embedded Base64 GLB fallback payload (plain text so JS never double-parses) -->
+<script type="text/plain" id="hs-glb-b64">{b64_glb}</script>
+
 <!-- Classic fallback controller (runs even if CDN/ES modules fail offline) -->
 <script>
   window.__hsViewerReady = false;
-  window.__hsShowFallback = function (reason) {{
+  window.__hsLoaderStatus = {{
+    ready: false,
+    source: null,
+    glbBytes: 0,
+    attempts: [],
+    errors: [],
+    fallbackReason: null
+  }};
+
+  window.__hsLogError = function (stage, detail) {{
+    var entry = stage + ": " + (detail && detail.message ? detail.message : String(detail));
+    window.__hsLoaderStatus.errors.push(entry);
+    try {{ console.error("[HeartSound3D]", entry); }} catch (_e) {{}}
+  }};
+
+  window.__hsShowFallback = function (reason, details) {{
     if (window.__hsViewerReady) return;
+    if (window.__hsWatchdog) {{
+      clearTimeout(window.__hsWatchdog);
+      window.__hsWatchdog = null;
+    }}
+    window.__hsLoaderStatus.fallbackReason = reason || "Static preview";
     var fb = document.getElementById("fallback-view");
     var loader = document.getElementById("loader-overlay");
     var badge = document.getElementById("mode-badge");
@@ -567,21 +637,56 @@ def build_heart_viewer_html(
     if (phase) phase.classList.remove("ready");
     document.querySelectorAll(".float-card").forEach(function (c) {{ c.classList.remove("ready"); }});
     if (badge) badge.style.display = "none";
-    if (note && reason) note.textContent = reason;
+    if (note) {{
+      note.textContent = reason || "Static preview";
+      note.title = details || window.__hsLoaderStatus.errors.join(" | ") || reason || "";
+    }}
     if (fb) fb.classList.add("active");
+    if (details) {{
+      window.__hsLogError("Fallback", details);
+    }}
   }};
 
+  // 35-second watchdog allows slow cloud cold-starts and 7.2 MB GLB + CDN imports
   window.__hsWatchdog = setTimeout(function () {{
     if (!window.__hsViewerReady) {{
-      window.__hsShowFallback("Static preview (3D timed out)");
+      window.__hsShowFallback(
+        "Static preview (3D timed out after 35s)",
+        window.__hsLoaderStatus.errors.join(" | ") || "Timed out waiting for Three.js/GLB"
+      );
     }}
-  }}, 15000);
+  }}, 35000);
 
-  window.addEventListener("error", function () {{
-    if (!window.__hsViewerReady) {{
-      window.__hsShowFallback("Static preview");
+  // Only treat fatal Three.js / viewer script failures as fallback triggers.
+  // Ignore harmless browser noise (ResizeObserver loops, third-party fonts, extensions).
+  window.addEventListener("error", function (event) {{
+    if (window.__hsViewerReady) return;
+    var msg = (event && event.message) ? String(event.message) : "";
+    var src = (event && event.filename) ? String(event.filename) : "";
+    var targetSrc = (event && event.target && (event.target.src || event.target.href)) ? String(event.target.src || event.target.href) : "";
+
+    var isBenign = (
+      /ResizeObserver loop/i.test(msg) ||
+      /^Script error\\.?$/i.test(msg.trim()) ||
+      /favicon/i.test(targetSrc || src) ||
+      /fonts\\.googleapis|fonts\\.gstatic/i.test(targetSrc || src)
+    );
+    if (isBenign) {{
+      try {{ console.warn("[HeartSound3D] Ignored benign browser error:", msg || targetSrc); }} catch (_e) {{}}
+      return;
     }}
-  }});
+
+    var isThreeOrModuleError = (
+      /three@|cdn\\.jsdelivr\\.net|GLTFLoader|OrbitControls|RoomEnvironment/i.test(msg + " " + src + " " + targetSrc) ||
+      (event && event.target && event.target.tagName === "SCRIPT")
+    );
+    if (isThreeOrModuleError) {{
+      window.__hsLogError("ScriptError", msg || targetSrc || src || "Module script load failed");
+      window.__hsShowFallback("Static preview (3D engine unavailable)", msg || targetSrc || src);
+    }} else {{
+      window.__hsLogError("WindowError", msg || src || "Non-fatal error before viewer ready");
+    }}
+  }}, true);
 </script>
 
 <script type="importmap">
@@ -616,15 +721,138 @@ def build_heart_viewer_html(
   const btnRotate = document.getElementById("btn-rotate");
   const btnReset = document.getElementById("btn-reset");
 
-  // Resolve model URL relative to parent Streamlit origin
-  let glbUrl = "{safe_glb_rel}";
-  try {{
-    const parentOrigin = window.parent.location.origin;
-    if (parentOrigin && parentOrigin !== "null") {{
-      glbUrl = new URL("{safe_glb_rel}", parentOrigin + "/").href;
+  const STRICT_FORCE_URL = {strict_force_url};
+  const REL_GLB_PATH = "{safe_glb_rel}".replace(/^\\/+/, "");
+
+  // Build ordered, deduplicated static URL candidates for local, subpath,
+  // Streamlit Community Cloud, and srcdoc iframe environments.
+  function collectCandidateGlbUrls() {{
+    const candidates = [];
+    const seen = new Set();
+    const add = (url) => {{
+      if (!url || typeof url !== "string") return;
+      if (seen.has(url)) return;
+      seen.add(url);
+      candidates.push(url);
+    }};
+
+    if (STRICT_FORCE_URL) {{
+      add("{safe_glb_rel}");
+      return candidates;
     }}
-  }} catch (_err) {{
-    glbUrl = "/{safe_glb_rel}";
+
+    // 1. Parent Streamlit window (same-origin srcdoc iframe)
+    try {{
+      const pLoc = window.parent && window.parent.location;
+      if (pLoc && pLoc.origin && pLoc.origin !== "null" && /^https?:$/i.test(pLoc.protocol)) {{
+        const pHref = pLoc.href.endsWith("/") ? pLoc.href : pLoc.href.replace(/\\/[^/]*$/, "/");
+        add(new URL(REL_GLB_PATH, pHref).href);
+        add(new URL("/" + REL_GLB_PATH, pLoc.origin).href);
+      }}
+    }} catch (err) {{
+      window.__hsLogError("ParentURL", "Cross-origin parent frame: " + (err && err.message ? err.message : err));
+    }}
+
+    // 2. document.referrer (helps when embedded behind a wrapper frame on Streamlit Cloud)
+    try {{
+      if (document.referrer && /^https?:\\/\\//i.test(document.referrer)) {{
+        const refUrl = new URL(document.referrer);
+        const refBase = refUrl.pathname.endsWith("/") ? refUrl.pathname : refUrl.pathname.replace(/\\/[^/]*$/, "/");
+        add(new URL(REL_GLB_PATH, refUrl.origin + refBase).href);
+        add(new URL("/" + REL_GLB_PATH, refUrl.origin).href);
+      }}
+    }} catch (err) {{
+      window.__hsLogError("ReferrerURL", err);
+    }}
+
+    // 3. Direct relative/origin-root fallbacks (only when not about:srcdoc)
+    try {{
+      if (window.location && /^https?:$/i.test(window.location.protocol)) {{
+        add(new URL("/" + REL_GLB_PATH, window.location.origin).href);
+        add(new URL(REL_GLB_PATH, window.location.href).href);
+      }}
+    }} catch (_e) {{}}
+
+    return candidates;
+  }}
+
+  function validateGlbBuffer(buffer, sourceLabel) {{
+    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 20) {{
+      throw new Error(sourceLabel + ": payload too small (" + (buffer ? buffer.byteLength : 0) + " bytes)");
+    }}
+    const view = new DataView(buffer);
+    const magic = view.getUint32(0, true);
+    const version = view.getUint32(4, true);
+    const declaredLength = view.getUint32(8, true);
+    if (magic !== 0x46546c67) {{
+      const preview = new TextDecoder("utf-8", {{ fatal: false }}).decode(new Uint8Array(buffer.slice(0, 32))).replace(/\\s+/g, " ");
+      throw new Error(sourceLabel + ": invalid GLB magic header (got '" + preview.slice(0, 16) + "')");
+    }}
+    if (version !== 2) {{
+      throw new Error(sourceLabel + ": unsupported glTF version " + version);
+    }}
+    if (declaredLength > buffer.byteLength || declaredLength < 20) {{
+      throw new Error(sourceLabel + ": truncated GLB (declared " + declaredLength + " > actual " + buffer.byteLength + ")");
+    }}
+    return buffer;
+  }}
+
+  async function fetchGlbWithProgress(url) {{
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), 20000);
+    try {{
+      const resp = await fetch(url, {{
+        method: "GET",
+        cache: "force-cache",
+        signal: controller.signal,
+      }});
+      if (!resp.ok) {{
+        throw new Error("HTTP " + resp.status + " " + (resp.statusText || "").trim());
+      }}
+      const ctype = (resp.headers.get("content-type") || "").toLowerCase();
+      if (ctype.includes("text/html") || ctype.includes("application/json") || ctype.includes("text/plain")) {{
+        throw new Error("Unexpected Content-Type '" + ctype + "' (likely 404/auth page)");
+      }}
+
+      const totalHeader = parseInt(resp.headers.get("content-length") || "0", 10);
+      let arrayBuffer;
+      if (resp.body && typeof resp.body.getReader === "function" && totalHeader > 0) {{
+        const reader = resp.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+        while (true) {{
+          const {{ done, value }} = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.byteLength;
+          const pct = Math.min(96, Math.max(8, Math.round((loaded / totalHeader) * 100)));
+          loaderBar.style.width = pct + "%";
+          loaderLabel.textContent = "Loading 3D Heart · " + pct + "%";
+        }}
+        const merged = new Uint8Array(loaded);
+        let offset = 0;
+        for (const chunk of chunks) {{
+          merged.set(chunk, offset);
+          offset += chunk.byteLength;
+        }}
+        arrayBuffer = merged.buffer;
+      }} else {{
+        arrayBuffer = await resp.arrayBuffer();
+      }}
+      return validateGlbBuffer(arrayBuffer, url);
+    }} finally {{
+      clearTimeout(abortTimer);
+    }}
+  }}
+
+  function decodeBase64ToArrayBuffer(b64) {{
+    const binary = atob(b64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {{
+      bytes[i] = binary.charCodeAt(i);
+    }}
+    return validateGlbBuffer(bytes.buffer, "embedded-base64-glb");
   }}
 
   function hasWebGL() {{
@@ -1183,125 +1411,176 @@ def build_heart_viewer_html(
     }});
 
     const gltfLoader = new GLTFLoader();
-    gltfLoader.load(
-      glbUrl,
-      (gltf) => {{
-        const model = gltf.scene;
-        const morphMeshes = [];
 
-        model.traverse((child) => {{
-          if (child.isMesh) {{
-            child.castShadow = true;
-            child.receiveShadow = true;
-            if (child.material) {{
-              child.material.envMapIntensity = 0.85;
-              child.material.needsUpdate = true;
-            }}
-            if (buildAnatomicalMorphTarget(child)) {{
-              morphMeshes.push(child);
-            }}
+    function onModelLoaded(gltf, sourceLabel, byteSize) {{
+      const model = gltf.scene;
+      const morphMeshes = [];
+
+      model.traverse((child) => {{
+        if (child.isMesh) {{
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (child.material) {{
+            child.material.envMapIntensity = 0.85;
+            child.material.needsUpdate = true;
           }}
-        }});
-
-        scene.add(model);
-        frameModel(model);
-
-        window.__hsViewerReady = true;
-        if (window.__hsWatchdog) clearTimeout(window.__hsWatchdog);
-
-        loaderOverlay.classList.add("hidden");
-        canvas.classList.add("ready");
-        controlsWrap.classList.add("ready");
-        hintPill.classList.add("ready");
-        phasePill.classList.add("ready");
-        floatCards.forEach((c) => c.classList.add("ready"));
-
-        // Single master heartbeat clock synchronizing deformation + audio
-        let prevTimeMs = performance.now();
-        let cycleTime = 0;
-        let lubFired = false;
-        let dubFired = false;
-        let lastPhase = "";
-        let elapsedSec = 0;
-
-        function animate(nowMs) {{
-          window.__hsRafId = requestAnimationFrame(animate);
-
-          // Clamp delta to avoid sudden bursts after background tab throttling
-          const dt = Math.min((nowMs - prevTimeMs) * 0.001, 0.08);
-          prevTimeMs = nowMs;
-
-          cycleTime += dt;
-          if (cycleTime >= BEAT_PERIOD) {{
-            cycleTime %= BEAT_PERIOD;
-            lubFired = false;
-            dubFired = false;
+          if (buildAnatomicalMorphTarget(child)) {{
+            morphMeshes.push(child);
           }}
-
-          // Audio triggers locked directly to visual cycle timestamps
-          if (!lubFired && cycleTime >= LUB_TRIGGER) {{
-            lubFired = true;
-            playHeartThump("lub");
-          }}
-          if (!dubFired && cycleTime >= DUB_TRIGGER) {{
-            dubFired = true;
-            playHeartThump("dub");
-          }}
-
-          if (soundEnabled) {{
-            sampleOutputPeak();
-          }}
-
-          const {{ amp, phase }} = evaluateCardiacCycle(cycleTime);
-
-          // Apply anatomical ventricular morph target deformation on GPU
-          for (let i = 0; i < morphMeshes.length; i++) {{
-            morphMeshes[i].morphTargetInfluences[0] = amp;
-          }}
-
-          // Subtle floating levitation + gentle particle drift (calm medical feel)
-          elapsedSec += dt;
-          const floatOffset = Math.sin(elapsedSec * 1.15) * 0.055;
-          model.position.y = baseModelY + floatOffset;
-          ambientParticles.rotation.y = elapsedSec * 0.045;
-          ambientParticles.position.y = Math.sin(elapsedSec * 0.45) * 0.08;
-          shadowPlane.material.opacity = 0.15 - floatOffset * 0.35;
-
-          // Very subtle complementary anisotropic volume breathing (~1.0% - 1.4%)
-          model.scale.set(
-            baseScale.x * (1.0 + amp * 0.012),
-            baseScale.y * (1.0 + amp * 0.006),
-            baseScale.z * (1.0 + amp * 0.014)
-          );
-
-          // Subtle status badge & phase indicator sync
-          if (phase !== lastPhase) {{
-            lastPhase = phase;
-            currentPhaseLabel = phase;
-            const isBeat = phase !== "Diastole";
-            phasePill.classList.toggle("active-phase", isBeat);
-            modeBadge.classList.toggle("beat-lub", phase === "LUB · S1");
-            modeBadge.classList.toggle("beat-dub", phase === "DUB · S2");
-            updateAudioUi();
-          }}
-
-          controls.update();
-          renderer.render(scene, camera);
         }}
-        updateAudioUi();
-        window.__hsRafId = requestAnimationFrame(animate);
-      }},
-      (xhr) => {{
-        if (xhr.lengthComputable && xhr.total > 0) {{
-          const pct = Math.min(98, Math.max(8, Math.round((xhr.loaded / xhr.total) * 100)));
-          loaderBar.style.width = pct + "%";
-          loaderLabel.textContent = "Loading 3D Heart · " + pct + "%";
-        }}
-      }},
-      () => {{
-        window.__hsShowFallback("Static preview (model unavailable)");
+      }});
+
+      scene.add(model);
+      frameModel(model);
+
+      window.__hsViewerReady = true;
+      window.__hsLoaderStatus.ready = true;
+      window.__hsLoaderStatus.source = sourceLabel;
+      window.__hsLoaderStatus.glbBytes = byteSize;
+      if (window.__hsWatchdog) {{
+        clearTimeout(window.__hsWatchdog);
+        window.__hsWatchdog = null;
       }}
-    );
+
+      loaderOverlay.classList.add("hidden");
+      canvas.classList.add("ready");
+      controlsWrap.classList.add("ready");
+      hintPill.classList.add("ready");
+      phasePill.classList.add("ready");
+      floatCards.forEach((c) => c.classList.add("ready"));
+
+      // Single master heartbeat clock synchronizing deformation + audio
+      let prevTimeMs = performance.now();
+      let cycleTime = 0;
+      let lubFired = false;
+      let dubFired = false;
+      let lastPhase = "";
+      let elapsedSec = 0;
+
+      function animate(nowMs) {{
+        window.__hsRafId = requestAnimationFrame(animate);
+
+        // Clamp delta to avoid sudden bursts after background tab throttling
+        const dt = Math.min((nowMs - prevTimeMs) * 0.001, 0.08);
+        prevTimeMs = nowMs;
+
+        cycleTime += dt;
+        if (cycleTime >= BEAT_PERIOD) {{
+          cycleTime %= BEAT_PERIOD;
+          lubFired = false;
+          dubFired = false;
+        }}
+
+        // Audio triggers locked directly to visual cycle timestamps
+        if (!lubFired && cycleTime >= LUB_TRIGGER) {{
+          lubFired = true;
+          playHeartThump("lub");
+        }}
+        if (!dubFired && cycleTime >= DUB_TRIGGER) {{
+          dubFired = true;
+          playHeartThump("dub");
+        }}
+
+        if (soundEnabled) {{
+          sampleOutputPeak();
+        }}
+
+        const {{ amp, phase }} = evaluateCardiacCycle(cycleTime);
+
+        // Apply anatomical ventricular morph target deformation on GPU
+        for (let i = 0; i < morphMeshes.length; i++) {{
+          morphMeshes[i].morphTargetInfluences[0] = amp;
+        }}
+
+        // Subtle floating levitation + gentle particle drift (calm medical feel)
+        elapsedSec += dt;
+        const floatOffset = Math.sin(elapsedSec * 1.15) * 0.055;
+        model.position.y = baseModelY + floatOffset;
+        ambientParticles.rotation.y = elapsedSec * 0.045;
+        ambientParticles.position.y = Math.sin(elapsedSec * 0.45) * 0.08;
+        shadowPlane.material.opacity = 0.15 - floatOffset * 0.35;
+
+        // Very subtle complementary anisotropic volume breathing (~1.0% - 1.4%)
+        model.scale.set(
+          baseScale.x * (1.0 + amp * 0.012),
+          baseScale.y * (1.0 + amp * 0.006),
+          baseScale.z * (1.0 + amp * 0.014)
+        );
+
+        // Subtle status badge & phase indicator sync
+        if (phase !== lastPhase) {{
+          lastPhase = phase;
+          currentPhaseLabel = phase;
+          const isBeat = phase !== "Diastole";
+          phasePill.classList.toggle("active-phase", isBeat);
+          modeBadge.classList.toggle("beat-lub", phase === "LUB · S1");
+          modeBadge.classList.toggle("beat-dub", phase === "DUB · S2");
+          updateAudioUi();
+        }}
+
+        controls.update();
+        renderer.render(scene, camera);
+      }}
+      updateAudioUi();
+      window.__hsRafId = requestAnimationFrame(animate);
+    }}
+
+    function parseGlbBuffer(buffer, sourceLabel) {{
+      return new Promise((resolve, reject) => {{
+        loaderLabel.textContent = "Preparing 3D Anatomy...";
+        loaderBar.style.width = "98%";
+        try {{
+          gltfLoader.parse(
+            buffer,
+            "",
+            (gltf) => resolve({{ gltf, byteSize: buffer.byteLength }}),
+            (err) => reject(new Error(sourceLabel + " GLTF parse error: " + (err && err.message ? err.message : String(err))))
+          );
+        }} catch (syncErr) {{
+          reject(new Error(sourceLabel + " GLTF parse exception: " + (syncErr && syncErr.message ? syncErr.message : String(syncErr))));
+        }}
+      }});
+    }}
+
+    async function loadHeartGlb() {{
+      const candidates = collectCandidateGlbUrls();
+      for (const url of candidates) {{
+        window.__hsLoaderStatus.attempts.push("static:" + url);
+        try {{
+          loaderLabel.textContent = "Loading 3D Heart Model";
+          const buffer = await fetchGlbWithProgress(url);
+          const {{ gltf, byteSize }} = await parseGlbBuffer(buffer, url);
+          onModelLoaded(gltf, url, byteSize);
+          return;
+        }} catch (err) {{
+          window.__hsLogError("StaticFetch", err);
+        }}
+      }}
+
+      // Fallback: embedded Base64 GLB payload (works even when static serving is blocked/404)
+      const b64El = document.getElementById("hs-glb-b64");
+      const b64Data = b64El ? b64El.textContent.trim() : "";
+      if (b64Data.length > 0) {{
+        window.__hsLoaderStatus.attempts.push("base64:embedded");
+        try {{
+          loaderLabel.textContent = "Restoring 3D Heart (Embedded)";
+          loaderBar.style.width = "92%";
+          const buffer = decodeBase64ToArrayBuffer(b64Data);
+          const {{ gltf, byteSize }} = await parseGlbBuffer(buffer, "embedded-base64-glb");
+          onModelLoaded(gltf, "embedded-base64-glb", byteSize);
+          return;
+        }} catch (err) {{
+          window.__hsLogError("Base64Fallback", err);
+        }}
+      }} else {{
+        window.__hsLogError("Base64Fallback", "No embedded Base64 GLB payload present");
+      }}
+
+      const summary = window.__hsLoaderStatus.errors.join(" | ") || "Static URL and Base64 fallback both failed";
+      window.__hsShowFallback("Static preview (GLB load failed)", summary);
+    }}
+
+    loadHeartGlb();
   }}
 </script>
 </body>
