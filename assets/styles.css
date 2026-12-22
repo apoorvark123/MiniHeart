@@ -64,7 +64,6 @@ html, body, .stApp {
     radial-gradient(ellipse 56% 42% at 92% 8%, rgba(45, 106, 79, 0.08) 0%, transparent 58%),
     radial-gradient(ellipse 64% 46% at 50% 98%, rgba(196, 214, 200, 0.16) 0%, transparent 62%),
     var(--bg) !important;
-  overflow-x: clip;
 }
 
 [data-testid="stAppViewContainer"],
@@ -73,11 +72,27 @@ html, body, .stApp {
   overflow-x: clip;
 }
 
+/* Remove opaque blank white bar while keeping Streamlit's menu button clickable */
 [data-testid="stHeader"] {
-  background: rgba(250, 248, 244, 0.72) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(27, 67, 50, 0.05);
+  background: transparent !important;
+  border-bottom: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  height: 2.5rem !important;
+  min-height: 2.5rem !important;
+  pointer-events: none !important;
+}
+
+[data-testid="stHeader"] [data-testid="stToolbar"],
+[data-testid="stHeader"] [data-testid="stMainMenu"],
+[data-testid="stHeader"] button,
+[data-testid="stHeader"] a {
+  pointer-events: auto !important;
+}
+
+/* Collapse non-visual style injection wrapper so it leaves zero empty top row */
+[data-testid="stElementContainer"]:has(> [data-testid="stHtml"] > style) {
+  display: none !important;
 }
 
 [data-testid="stSidebar"] {
@@ -85,13 +100,13 @@ html, body, .stApp {
   border-right: 1px solid var(--border);
 }
 
+/* Let Streamlit manage top clearance cleanly from config.toml paddingTop (no clipping!) */
 .block-container,
 [data-testid="stMainBlockContainer"] {
-  max-width: 1240px !important;
-  padding-top: 1rem !important;
+  max-width: 1220px !important;
   padding-left: clamp(1rem, 2.8vw, 2.2rem) !important;
   padding-right: clamp(1rem, 2.8vw, 2.2rem) !important;
-  padding-bottom: 3rem !important;
+  padding-bottom: 2.5rem !important;
 }
 
 /* Base Typography */
@@ -115,26 +130,26 @@ code {
   font-size: 0.86em;
 }
 
-/* Smooth anchors */
+/* Smooth anchors — matches normal-flow header clearance */
 .page-anchor {
-  scroll-margin-top: 96px;
+  scroll-margin-top: 3rem;
 }
 
 /* ---------------------------------------------------------------------------
-   Sticky Glassmorphic Top Navigation Bar
+   Glassmorphic Top Navigation Bar (normal flow — never clips or overlaps hero)
 --------------------------------------------------------------------------- */
 .st-key-top_nav {
-  position: sticky;
-  top: 0.75rem;
-  z-index: 40;
-  background: rgba(255, 254, 251, 0.82);
+  position: relative;
+  z-index: 20;
+  background: rgba(255, 254, 251, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 0.55rem 0.9rem !important;
-  margin-bottom: 1.5rem;
-  box-shadow: 0 12px 32px -22px rgba(20, 42, 33, 0.24);
+  padding: 0.45rem 0.9rem !important;
+  margin-top: 0 !important;
+  margin-bottom: 0.75rem !important;
+  box-shadow: 0 10px 28px -20px rgba(20, 42, 33, 0.22);
 }
 
 .nav-brand {
@@ -1572,6 +1587,16 @@ div[class*="st-key-nav_active_"] button {
    Covers 1440px / 1280px / 1024px / 768px / 390px
 =========================================================================== */
 
+/* Keep smooth-scroll helper iframe out of layout flow while allowing script execution */
+[data-testid="stElementContainer"]:has(iframe[title="Smooth scroll navigation helper"]) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+
 /* Consistent horizontal centering & max width */
 .block-container,
 [data-testid="stMainBlockContainer"] {
@@ -1597,10 +1622,15 @@ div[class*="st-key-nav_active_"] button {
   box-sizing: border-box !important;
 }
 
+/* Ensure root vertical spacing is crisp and predictable from pixel zero */
+[data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"] {
+  gap: 0.85rem !important;
+}
+
 /* Remove phantom vertical gaps added by Streamlit inside top navbar */
 .st-key-top_nav {
   padding: 0.45rem 0.9rem !important;
-  min-height: 58px;
+  min-height: 56px;
   display: flex;
   flex-direction: column;
   justify-content: center;

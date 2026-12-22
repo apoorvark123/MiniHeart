@@ -439,14 +439,12 @@ with st.container(key="top_nav"):
 # ---------------------------------------------------------------------------
 # Section 1: Home / Hero
 # ---------------------------------------------------------------------------
-render_html('<div id="section-home" class="page-anchor home-anchor"></div>')
-
 hero_left, hero_right = st.columns([1.0, 1.0], gap="large", vertical_alignment="center")
 
 with hero_left:
     render_html(
         """
-        <div class="hero-copy">
+        <div id="section-home" class="hero-copy page-anchor home-anchor">
           <div class="eyebrow-tag">
             <span class="eyebrow-dot" aria-hidden="true"></span>
             AI Cardiology Platform

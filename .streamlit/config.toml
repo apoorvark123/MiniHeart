@@ -27,8 +27,8 @@ baseRadius = "14px"
 buttonRadius = "10px"
 showWidgetBorder = true
 linkUnderline = false
-paddingTop = "0.75rem"
-paddingBottom = "2.5rem"
+paddingTop = "0rem"
+paddingBottom = "2rem"
 
 chartCategoricalColors = [
     "#1B4332",
