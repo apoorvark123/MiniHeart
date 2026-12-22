@@ -368,7 +368,7 @@ def build_heart_viewer_html(
   </div>
 
   <div class="controls" id="controls">
-    <button type="button" class="ctrl-btn" id="btn-sound" aria-pressed="false" title="Toggle synchronized lub-dub heartbeat sound">
+    <button type="button" class="ctrl-btn" id="btn-sound" aria-pressed="false" title="Enable or disable synchronized 72 BPM lub-dub heartbeat sound">
       <svg id="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
         <line x1="23" y1="9" x2="17" y2="15"></line>
@@ -379,7 +379,7 @@ def build_heart_viewer_html(
         <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
         <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
       </svg>
-      <span id="sound-label">Sound Off</span>
+      <span id="sound-label">Enable Sound</span>
     </button>
     <button type="button" class="ctrl-btn active" id="btn-rotate" aria-pressed="true" title="Toggle automatic rotation">Pause</button>
     <button type="button" class="ctrl-btn" id="btn-reset" title="Reset camera view">Reset</button>
@@ -387,7 +387,7 @@ def build_heart_viewer_html(
 
   <canvas id="scene-canvas"></canvas>
 
-  <div class="phase-pill" id="phase-pill">Diastole</div>
+  <div class="phase-pill" id="phase-pill">Diastole &middot; Audio: Muted</div>
   <div class="hint-pill" id="hint-pill">Drag to rotate &middot; Scroll or pinch to zoom</div>
 
   <div id="loader-overlay">
@@ -554,41 +554,139 @@ def build_heart_viewer_html(
   }}
 
   // -------------------------------------------------------------------------
-  // Web Audio API Realistic Heartbeat Synthesizer (Muted Until User Clicks)
+  // Web Audio API Audible Stethoscope Synthesizer (Muted Until User Clicks)
+  // Uses psychoacoustic harmonics so LUB-DUB is clearly audible on laptop
+  // speakers, phone speakers, and headphones without harsh electronic tones.
   // -------------------------------------------------------------------------
   let audioCtx = null;
   let masterFilter = null;
+  let compressor = null;
   let masterGain = null;
+  let analyser = null;
   let noiseBuffer = null;
   let soundEnabled = false;
+  let audioBlocked = false;
+  let currentPhaseLabel = "Diastole";
+
+  const audioDebug = {{
+    ctxState: "uninitialized",
+    soundEnabled: false,
+    lubCount: 0,
+    dubCount: 0,
+    lastTrigger: null,
+    peakAmplitude: 0,
+  }};
+  window.__hsAudioDebug = audioDebug;
+
+  // Cleanup prior loop / audio on Streamlit reruns or iframe unloads
+  if (typeof window.__hsCleanup === "function") {{
+    try {{ window.__hsCleanup(); }} catch (_err) {{}}
+  }}
+  window.__hsCleanup = function () {{
+    if (window.__hsRafId) {{
+      cancelAnimationFrame(window.__hsRafId);
+      window.__hsRafId = null;
+    }}
+    soundEnabled = false;
+    if (audioCtx && audioCtx.state !== "closed") {{
+      try {{ audioCtx.close(); }} catch (_err) {{}}
+    }}
+    audioCtx = null;
+  }};
+  window.addEventListener("pagehide", window.__hsCleanup);
+  window.addEventListener("beforeunload", window.__hsCleanup);
+
+  function updateAudioUi() {{
+    const isActuallyOn = soundEnabled && audioCtx && audioCtx.state === "running";
+    const statusText = audioBlocked
+      ? "Blocked"
+      : isActuallyOn
+      ? "Enabled"
+      : "Muted";
+    btnSound.classList.toggle("active", Boolean(isActuallyOn));
+    btnSound.setAttribute("aria-pressed", String(Boolean(isActuallyOn)));
+    soundLabel.textContent = isActuallyOn ? "Disable Sound" : "Enable Sound";
+    iconSoundOn.style.display = isActuallyOn ? "block" : "none";
+    iconSoundOff.style.display = isActuallyOn ? "none" : "block";
+    phasePill.textContent = `${{currentPhaseLabel}} · Audio: ${{statusText}}`;
+    audioDebug.ctxState = audioCtx ? audioCtx.state : "uninitialized";
+    audioDebug.soundEnabled = Boolean(isActuallyOn);
+  }}
 
   function ensureAudioEngine() {{
-    if (audioCtx) return audioCtx;
+    if (audioCtx && audioCtx.state !== "closed") return audioCtx;
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return null;
 
     audioCtx = new AudioCtor();
 
-    // Warm stethoscope-style low-pass filter (~180 Hz)
+    // Gentle low-pass filter at 440 Hz keeps the sound warm & organic while
+    // preserving audible upper body harmonics for laptop/phone speakers.
     masterFilter = audioCtx.createBiquadFilter();
     masterFilter.type = "lowpass";
-    masterFilter.frequency.value = 185;
-    masterFilter.Q.value = 0.8;
+    masterFilter.frequency.value = 440;
+    masterFilter.Q.value = 0.7;
+
+    // Soft dynamics compressor boosts perceived loudness without clipping.
+    compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -16;
+    compressor.knee.value = 14;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.14;
 
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.82;
+    masterGain.gain.value = 1.15;
 
-    masterFilter.connect(masterGain);
-    masterGain.connect(audioCtx.destination);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+
+    masterFilter.connect(compressor);
+    compressor.connect(masterGain);
+    masterGain.connect(analyser);
+    analyser.connect(audioCtx.destination);
 
     // Pre-generate short noise buffer for soft valve-closure acoustic texture
-    const len = Math.floor(audioCtx.sampleRate * 0.22);
+    const len = Math.floor(audioCtx.sampleRate * 0.24);
     noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
     const ch = noiseBuffer.getChannelData(0);
     for (let i = 0; i < len; i++) {{
-      ch[i] = (Math.random() * 2 - 1) * 0.45;
+      ch[i] = (Math.random() * 2 - 1) * 0.7;
     }}
+
+    audioCtx.onstatechange = () => {{
+      if (audioCtx && audioCtx.state === "suspended" && soundEnabled) {{
+        audioBlocked = true;
+      }} else if (audioCtx && audioCtx.state === "running") {{
+        audioBlocked = false;
+      }}
+      updateAudioUi();
+    }};
+
     return audioCtx;
+  }}
+
+  function unlockAudioContext(ctx) {{
+    // Silent 1-sample unlock buffer ensures iframe/Safari/Chrome unlock immediately
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start(0);
+  }}
+
+  function sampleOutputPeak() {{
+    if (!analyser) return;
+    const data = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(data);
+    let peak = 0;
+    for (let i = 0; i < data.length; i++) {{
+      const a = Math.abs(data[i]);
+      if (a > peak) peak = a;
+    }}
+    if (peak > audioDebug.peakAmplitude) {{
+      audioDebug.peakAmplitude = Number(peak.toFixed(4));
+    }}
   }}
 
   function playHeartThump(kind) {{
@@ -596,13 +694,13 @@ def build_heart_viewer_html(
     const now = audioCtx.currentTime;
     const isLub = kind === "lub";
 
-    // Acoustic characteristics approximating real S1 (LUB) and S2 (DUB)
-    const startFreq = isLub ? 60 : 82;
-    const endFreq = isLub ? 36 : 49;
-    const duration = isLub ? 0.145 : 0.100;
-    const peakGain = isLub ? 0.90 : 0.68;
+    // Psychoacoustic frequencies clearly audible on both laptop speakers & headphones
+    const startFreq = isLub ? 92 : 128;
+    const endFreq = isLub ? 56 : 78;
+    const duration = isLub ? 0.165 : 0.120;
+    const peakGain = isLub ? 0.92 : 0.74;
 
-    // 1. Primary low-frequency myocardial thump oscillator
+    // 1. Primary low myocardial thump (sine)
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = "sine";
@@ -610,7 +708,7 @@ def build_heart_viewer_html(
     osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peakGain, now + (isLub ? 0.016 : 0.011));
+    gain.gain.linearRampToValueAtTime(peakGain, now + (isLub ? 0.014 : 0.010));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
@@ -618,21 +716,21 @@ def build_heart_viewer_html(
     osc.start(now);
     osc.stop(now + duration + 0.02);
 
-    // 2. Subtle sub-harmonic body resonance
-    const sub = audioCtx.createOscillator();
-    const subGain = audioCtx.createGain();
-    sub.type = "triangle";
-    sub.frequency.setValueAtTime(startFreq * 0.72, now);
-    sub.frequency.exponentialRampToValueAtTime(endFreq * 0.72, now + duration);
+    // 2. Audible second harmonic (soft triangle) so small speakers reproduce deep beat
+    const harm = audioCtx.createOscillator();
+    const harmGain = audioCtx.createGain();
+    harm.type = "triangle";
+    harm.frequency.setValueAtTime(startFreq * 2.0, now);
+    harm.frequency.exponentialRampToValueAtTime(endFreq * 2.0, now + duration);
 
-    subGain.gain.setValueAtTime(0.0001, now);
-    subGain.gain.linearRampToValueAtTime(peakGain * 0.30, now + 0.014);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.92);
+    harmGain.gain.setValueAtTime(0.0001, now);
+    harmGain.gain.linearRampToValueAtTime(peakGain * 0.48, now + 0.012);
+    harmGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.90);
 
-    sub.connect(subGain);
-    subGain.connect(masterFilter);
-    sub.start(now);
-    sub.stop(now + duration + 0.02);
+    harm.connect(harmGain);
+    harmGain.connect(masterFilter);
+    harm.start(now);
+    harm.stop(now + duration + 0.02);
 
     // 3. Soft band-limited valve-closure transient
     if (noiseBuffer) {{
@@ -640,42 +738,58 @@ def build_heart_viewer_html(
       noise.buffer = noiseBuffer;
       const bp = audioCtx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.value = isLub ? 95 : 132;
-      bp.Q.value = 1.6;
+      bp.frequency.value = isLub ? 150 : 220;
+      bp.Q.value = isLub ? 1.2 : 1.35;
 
       const nGain = audioCtx.createGain();
       nGain.gain.setValueAtTime(0.0001, now);
-      nGain.gain.linearRampToValueAtTime(isLub ? 0.14 : 0.11, now + 0.008);
-      nGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.65);
+      nGain.gain.linearRampToValueAtTime(isLub ? 0.36 : 0.28, now + 0.007);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.70);
 
       noise.connect(bp);
       bp.connect(nGain);
       nGain.connect(masterFilter);
       noise.start(now);
-      noise.stop(now + duration * 0.75);
+      noise.stop(now + duration * 0.80);
     }}
+
+    if (isLub) audioDebug.lubCount += 1;
+    else audioDebug.dubCount += 1;
+    audioDebug.lastTrigger = kind;
   }}
 
   btnSound.addEventListener("click", async () => {{
     const ctx = ensureAudioEngine();
     if (!ctx) {{
-      soundLabel.textContent = "No Audio";
+      soundLabel.textContent = "Audio Unavailable";
       btnSound.disabled = true;
       return;
     }}
-    soundEnabled = !soundEnabled;
-    if (soundEnabled && ctx.state === "suspended") {{
+
+    if (!soundEnabled) {{
       try {{
-        await ctx.resume();
+        unlockAudioContext(ctx);
+        if (ctx.state === "suspended") {{
+          await ctx.resume();
+        }}
+        if (ctx.state === "running") {{
+          soundEnabled = true;
+          audioBlocked = false;
+          // Immediate audible confirmation beat so user knows audio works
+          playHeartThump("lub");
+        }} else {{
+          soundEnabled = false;
+          audioBlocked = true;
+        }}
       }} catch (_e) {{
         soundEnabled = false;
+        audioBlocked = true;
       }}
+    }} else {{
+      soundEnabled = false;
+      audioBlocked = false;
     }}
-    btnSound.classList.toggle("active", soundEnabled);
-    btnSound.setAttribute("aria-pressed", String(soundEnabled));
-    soundLabel.textContent = soundEnabled ? "Sound On" : "Sound Off";
-    iconSoundOn.style.display = soundEnabled ? "block" : "none";
-    iconSoundOff.style.display = soundEnabled ? "none" : "block";
+    updateAudioUi();
   }});
 
   // -------------------------------------------------------------------------
@@ -934,7 +1048,7 @@ def build_heart_viewer_html(
         let lastPhase = "";
 
         function animate(nowMs) {{
-          requestAnimationFrame(animate);
+          window.__hsRafId = requestAnimationFrame(animate);
 
           // Clamp delta to avoid sudden bursts after background tab throttling
           const dt = Math.min((nowMs - prevTimeMs) * 0.001, 0.08);
@@ -957,6 +1071,10 @@ def build_heart_viewer_html(
             playHeartThump("dub");
           }}
 
+          if (soundEnabled) {{
+            sampleOutputPeak();
+          }}
+
           const {{ amp, phase }} = evaluateCardiacCycle(cycleTime);
 
           // Apply anatomical ventricular morph target deformation on GPU
@@ -974,17 +1092,19 @@ def build_heart_viewer_html(
           // Subtle status badge & phase indicator sync
           if (phase !== lastPhase) {{
             lastPhase = phase;
-            phasePill.textContent = phase;
+            currentPhaseLabel = phase;
             const isBeat = phase !== "Diastole";
             phasePill.classList.toggle("active-phase", isBeat);
             modeBadge.classList.toggle("beat-lub", phase === "LUB · S1");
             modeBadge.classList.toggle("beat-dub", phase === "DUB · S2");
+            updateAudioUi();
           }}
 
           controls.update();
           renderer.render(scene, camera);
         }}
-        requestAnimationFrame(animate);
+        updateAudioUi();
+        window.__hsRafId = requestAnimationFrame(animate);
       }},
       (xhr) => {{
         if (xhr.lengthComputable && xhr.total > 0) {{
