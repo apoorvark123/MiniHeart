@@ -159,20 +159,24 @@ def build_real_waveform_figure(times: np.ndarray, amps: np.ndarray, duration: fl
 
 
 def build_probability_vs_threshold_figure(abn_prob: float, threshold: float, is_normal: bool) -> go.Figure:
-    """Compact horizontal bar comparing raw abnormality probability against active threshold."""
-    pct = max(0.0, min(abn_prob * 100.0, 100.0))
+    """Horizontal probability comparison bar (Normal vs Abnormal) with active threshold marker."""
+    abn_pct = max(0.0, min(abn_prob * 100.0, 100.0))
+    norm_pct = 100.0 - abn_pct
     thr_pct = threshold * 100.0
-    bar_color = "#1F6E4A" if is_normal else "#A62C2B"
+    abn_color = "#B87A3D" if is_normal else "#A62C2B"
+    norm_color = "#1F6E4A"
+
     fig = go.Figure(
         go.Bar(
-            x=[pct],
-            y=["P(Abnormal)"],
+            x=[norm_pct, abn_pct],
+            y=["Normal (1 − p)", "Abnormal (p)"],
             orientation="h",
-            marker={"color": bar_color, "line": {"width": 0}},
-            text=[f"{pct:.2f}%"],
+            marker={"color": [norm_color, abn_color], "line": {"width": 0}},
+            text=[f"{norm_pct:.2f}%", f"{abn_pct:.2f}%"],
             textposition="auto",
-            textfont={"size": 11, "color": "#FFFFFF" if pct >= 18 else "#1C2621"},
-            hovertemplate="Abnormal probability: %{x:.2f}%<extra></extra>",
+            textfont={"size": 11, "color": "#1C2621"},
+            insidetextfont={"size": 11, "color": "#FFFFFF"},
+            hovertemplate="%{y}: %{x:.2f}%<extra></extra>",
         )
     )
     fig.add_vline(
@@ -186,17 +190,18 @@ def build_probability_vs_threshold_figure(abn_prob: float, threshold: float, is_
     )
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="#F2F5F1",
-        height=92,
-        margin=dict(l=8, r=12, t=24, b=20),
+        plot_bgcolor="#F4F7F3",
+        autosize=True,
+        height=124,
+        margin=dict(l=98, r=18, t=26, b=24),
         xaxis={
             "range": [0, 100],
             "ticksuffix": "%",
             "showgrid": True,
-            "gridcolor": "#DFE7E1",
+            "gridcolor": "#E2E9E3",
             "tickfont": {"size": 10, "color": "#5F6E66"},
         },
-        yaxis={"showticklabels": False},
+        yaxis={"tickfont": {"size": 11, "color": "#1C2621"}},
         font={"family": "Instrument Sans, Segoe UI, sans-serif"},
         showlegend=False,
     )
@@ -569,7 +574,7 @@ render_html(
 
 
 # ---------------------------------------------------------------------------
-# Section 2: Heart Sound Analysis
+# Section 2: Diagnostic Workspace (Hospital Diagnostic + Premium SaaS)
 # ---------------------------------------------------------------------------
 status_text = get_model_status()
 status_cls = "connected" if status_text.lower() == "connected" else "disconnected"
@@ -579,10 +584,10 @@ header_badge_text = "Analysis System Ready" if status_cls == "connected" else "M
 render_html(
     f"""
     <div id="section-analysis" class="page-anchor section-divider">
-      <div class="section-header">
+      <div class="section-header dw-workspace-header">
         <div>
-          <span class="section-kicker">Diagnostic Workspace</span>
-          <h2>Heart Sound Analysis</h2>
+          <h2>Diagnostic Workspace</h2>
+          <p class="dw-workspace-sub">Heart Sound Analysis</p>
         </div>
         <div class="status-badge {header_badge_cls}">
           <span aria-hidden="true"></span>
@@ -593,7 +598,12 @@ render_html(
     """
 )
 
-left, right = st.columns([1.08, 0.92], gap="large", vertical_alignment="top")
+try:
+    active_threshold_preview = read_threshold()
+except Exception:
+    active_threshold_preview = None
+
+left, right = st.columns([1.0, 1.0], gap="large", vertical_alignment="top")
 
 uploader_ver = int(st.session_state.get("dw_uploader_version", 0))
 uploader_key = f"heart_sound_upload_{uploader_ver}"
@@ -610,15 +620,22 @@ with left:
             <div class="panel-heading">
               <span class="panel-index">01</span>
               <div>
-                <span class="panel-kicker">Audio Source</span>
-                <h3>Upload Heart Sound Recording</h3>
+                <h3>Audio Source</h3>
+                <span class="dw-card-sub">Upload Heart Sound Recording</span>
               </div>
             </div>
-            <div class="dw-spec-chips" aria-label="Supported audio format specifications">
-              <span class="dw-chip"><span class="dw-chip-dot" aria-hidden="true"></span>.WAV format</span>
-              <span class="dw-chip">Max 200 MB</span>
-              <span class="dw-chip">2 kHz mono</span>
-              <span class="dw-chip">40×160 MFCC</span>
+            <div class="dw-drop-banner" aria-hidden="true">
+              <div class="dw-drop-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </div>
+              <div class="dw-drop-copy">
+                <strong>Phonocardiogram (PCG) Dropzone</strong>
+                <span>Drag &amp; drop a WAV file below or browse your device</span>
+              </div>
             </div>
             """
         )
@@ -629,6 +646,18 @@ with left:
             accept_multiple_files=False,
             help="Upload a standard .wav phonocardiogram recording (up to 200 MB). Stereo files are automatically converted to mono at 2,000 Hz.",
             key=uploader_key,
+            label_visibility="collapsed",
+        )
+
+        render_html(
+            """
+            <div class="dw-spec-chips" aria-label="Supported audio format specifications">
+              <span class="dw-chip"><span class="dw-chip-dot" aria-hidden="true"></span>.WAV format</span>
+              <span class="dw-chip">Max 200 MB</span>
+              <span class="dw-chip">2 kHz mono</span>
+              <span class="dw-chip">40&times;160 MFCC</span>
+            </div>
+            """
         )
 
         if uploaded is not None:
@@ -654,41 +683,42 @@ with left:
                 ch_str = f"{audio_info['channels']} ch"
                 render_html(
                     f"""
-                    <div class="audio-file-card">
-                      <div class="audio-file-icon" aria-hidden="true">
-                        <svg viewBox="0 0 20 20" fill="none">
-                          <path d="M10 3v10.5M10 13.5c0 1.4-1.1 2.5-2.5 2.5S5 14.9 5 13.5 6.1 11 7.5 11s2.5 1.1 2.5 2.5ZM10 5l6-1.5v8M16 11.5c0 1.4-1.1 2.5-2.5 2.5S11 12.9 11 11.5 12.1 9 13.5 9s2.5 1.1 2.5 2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
+                    <div class="dw-subpanel">
+                      <div class="dw-subpanel-head">
+                        <span>Uploaded File Details</span>
+                        <span class="dw-valid-pill">&#10003; Validated</span>
                       </div>
-                      <div class="audio-file-info">
-                        <span class="file-kicker">Valid WAV Loaded</span>
-                        <strong>{safe_name}</strong>
-                        <span class="file-meta">{file_size(uploaded.size)} &middot; {duration_text(audio_info['duration'])} ({dur_str})</span>
+                      <div class="dw-file-row">
+                        <div class="audio-file-icon" aria-hidden="true">
+                          <svg viewBox="0 0 20 20" fill="none">
+                            <path d="M10 3v10.5M10 13.5c0 1.4-1.1 2.5-2.5 2.5S5 14.9 5 13.5 6.1 11 7.5 11s2.5 1.1 2.5 2.5ZM10 5l6-1.5v8M16 11.5c0 1.4-1.1 2.5-2.5 2.5S11 12.9 11 11.5 12.1 9 13.5 9s2.5 1.1 2.5 2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                          </svg>
+                        </div>
+                        <div class="audio-file-info">
+                          <strong title="{safe_name}">{safe_name}</strong>
+                          <span class="file-meta">PCM/WAV &middot; {duration_text(audio_info['duration'])} ({dur_str})</span>
+                        </div>
                       </div>
-                      <div class="verified-mark" aria-label="File valid and ready">
-                        <svg viewBox="0 0 16 16" fill="none">
-                          <path d="M3.5 8.5l3 3 6-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
+                      <div class="dw-meta-grid">
+                        <div class="dw-meta-tile">
+                          <span class="dw-meta-label">File Size</span>
+                          <span class="dw-meta-value">{file_size(uploaded.size)}</span>
+                        </div>
+                        <div class="dw-meta-tile">
+                          <span class="dw-meta-label">Duration</span>
+                          <span class="dw-meta-value">{dur_str}</span>
+                        </div>
+                        <div class="dw-meta-tile">
+                          <span class="dw-meta-label">Sample Rate</span>
+                          <span class="dw-meta-value">{audio_info['native_sr']:,} Hz</span>
+                        </div>
+                        <div class="dw-meta-tile">
+                          <span class="dw-meta-label">Channels</span>
+                          <span class="dw-meta-value">{ch_str}</span>
+                        </div>
                       </div>
                     </div>
-                    <div class="dw-meta-grid">
-                      <div class="dw-meta-tile">
-                        <span class="dw-meta-label">File Size</span>
-                        <span class="dw-meta-value">{file_size(uploaded.size)}</span>
-                      </div>
-                      <div class="dw-meta-tile">
-                        <span class="dw-meta-label">Duration</span>
-                        <span class="dw-meta-value">{dur_str}</span>
-                      </div>
-                      <div class="dw-meta-tile">
-                        <span class="dw-meta-label">Sample Rate</span>
-                        <span class="dw-meta-value">{audio_info['native_sr']:,} Hz</span>
-                      </div>
-                      <div class="dw-meta-tile">
-                        <span class="dw-meta-label">Channels</span>
-                        <span class="dw-meta-value">{ch_str}</span>
-                      </div>
-                    </div>
+                    <div class="dw-section-label">Audio Playback</div>
                     """
                 )
 
@@ -722,7 +752,7 @@ with left:
                 safe_err = html.escape(audio_error or "Invalid or unsupported WAV file.")
                 render_html(
                     f"""
-                    <div class="notice-box warning" style="margin-top:8px;">
+                    <div class="notice-box warning" style="margin-top:6px;">
                       <div class="notice-icon" aria-hidden="true">!</div>
                       <div>
                         <span class="notice-kicker">Invalid Audio File</span>
@@ -747,32 +777,34 @@ with left:
             render_html(
                 """
                 <div class="dw-idle-card">
-                  <div class="upload-icon" style="margin:0 auto 10px auto;" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <div class="upload-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M2 12h4l2.5-6 4 12 3-8 2 2H22"></path>
                     </svg>
                   </div>
-                  <h4 style="margin:0 0 4px 0;font-size:14px;color:#1C2621;">Ready for phonocardiogram input</h4>
-                  <p style="margin:0;font-size:12.5px;color:#5F6E66;">Drop a WAV file above to preview playback and its real waveform.</p>
+                  <h4>Awaiting heart sound recording</h4>
+                  <p>Upload a valid WAV file above to inspect its metadata, playback, and real PCG waveform.</p>
                 </div>
                 """
             )
 
-try:
-    active_threshold_preview = read_threshold()
-except Exception:
-    active_threshold_preview = None
-
 with right:
     with st.container(key="result_panel", border=True, height="stretch"):
+        thr_label = f"{active_threshold_preview:.2f}" if active_threshold_preview is not None else "N/A"
+        conn_badge_cls = "connected" if status_cls == "connected" else "disconnected"
         render_html(
-            """
-            <div class="panel-heading">
-              <span class="panel-index secondary">02</span>
-              <div>
-                <span class="panel-kicker">AI Engine</span>
-                <h3>Screening Result</h3>
+            f"""
+            <div class="panel-heading dw-engine-heading">
+              <div class="dw-heading-left">
+                <span class="panel-index secondary">02</span>
+                <div>
+                  <h3>AI Analysis Engine</h3>
+                  <span class="dw-card-sub">HeartSound CNN V2 Screening</span>
+                </div>
               </div>
+              <span class="dw-conn-pill {conn_badge_cls}">
+                <i aria-hidden="true"></i>{status_text}
+              </span>
             </div>
             """
         )
@@ -789,9 +821,10 @@ with right:
         if analyze_clicked and file_bytes is not None and audio_valid:
             pred_error = None
             result = None
-            with st.status("Analyzing heart sound recording...", expanded=True) as status_box:
+            with st.status("Running diagnostic analysis...", expanded=True) as status_box:
                 st.write("Validating audio stream (`2,000 Hz` mono)...")
-                st.write("Extracting `40 × 160` MFCC features and running CNN V2...")
+                st.write("Extracting `40 × 160` MFCC feature matrix...")
+                st.write("Executing HeartSound CNN V2 inference...")
                 try:
                     result = predict_heart_sound(file_bytes)
                 except Exception as exc:
@@ -807,7 +840,7 @@ with right:
                 safe_err = html.escape(pred_error)
                 render_html(
                     f"""
-                    <div class="notice-box warning" style="margin-top:10px;">
+                    <div class="notice-box warning" style="margin-top:8px;">
                       <div class="notice-icon" aria-hidden="true">!</div>
                       <div>
                         <span class="notice-kicker">Inference Error</span>
@@ -820,7 +853,7 @@ with right:
             elif result is None:
                 render_html(
                     """
-                    <div class="notice-box warning" style="margin-top:10px;">
+                    <div class="notice-box warning" style="margin-top:8px;">
                       <div class="notice-icon" aria-hidden="true">i</div>
                       <div>
                         <span class="notice-kicker">Backend Connection</span>
@@ -831,7 +864,7 @@ with right:
                     """
                 )
 
-        # Persist and render the active prediction across Streamlit reruns
+        # Persist and render the active Results Dashboard across Streamlit reruns
         persisted = st.session_state.get("dw_prediction")
         if persisted is not None and audio_valid:
             label = str(persisted["label"]).strip().upper()
@@ -842,6 +875,7 @@ with right:
             kind = "normal" if is_normal else "abnormal"
             accent = "#1F6E4A" if is_normal else "#A62C2B"
             status_eyebrow = "Within Normal Range" if is_normal else "Flagged Above Threshold"
+            banner_icon = "&#10003;" if is_normal else "!"
             banner_copy = (
                 "The CNN V2 abnormality score is below the active decision boundary."
                 if is_normal
@@ -851,11 +885,16 @@ with right:
             render_html(
                 f"""
                 <div class="dw-result-banner {kind}" role="status" aria-live="polite">
-                  <div class="dw-result-eyebrow">
-                    <span class="dw-status-dot" aria-hidden="true"></span>
-                    {status_eyebrow}
+                  <div class="dw-banner-row">
+                    <div>
+                      <div class="dw-result-eyebrow">
+                        <span class="dw-status-dot" aria-hidden="true"></span>
+                        {status_eyebrow}
+                      </div>
+                      <div class="dw-result-heading">{label}</div>
+                    </div>
+                    <span class="dw-banner-icon {kind}" aria-hidden="true">{banner_icon}</span>
                   </div>
-                  <div class="dw-result-heading">{label}</div>
                   <p class="dw-result-copy">{banner_copy}</p>
                 </div>
                 """
@@ -865,10 +904,10 @@ with right:
                 go.Indicator(
                     mode="gauge+number",
                     value=confidence * 100,
-                    number={"suffix": "%", "font": {"color": accent, "size": 32}},
+                    number={"suffix": "%", "font": {"color": accent, "size": 36}},
                     gauge={
                         "axis": {"range": [0, 100], "visible": False},
-                        "bar": {"color": accent, "thickness": 0.24},
+                        "bar": {"color": accent, "thickness": 0.25},
                         "bgcolor": "#E8EEE9",
                         "borderwidth": 0,
                     },
@@ -879,8 +918,9 @@ with right:
                 )
             )
             gauge.update_layout(
-                height=168,
-                margin=dict(l=18, r=18, t=26, b=4),
+                autosize=True,
+                height=198,
+                margin=dict(l=20, r=20, t=30, b=6),
                 paper_bgcolor="rgba(0,0,0,0)",
                 font={"family": "Instrument Sans, Segoe UI, sans-serif"},
             )
@@ -908,10 +948,11 @@ with right:
                     <span class="dw-metric-val">{abn_prob:.2%}</span>
                   </div>
                   <div class="dw-metric-box">
-                    <span class="dw-metric-label">Threshold</span>
-                    <span class="dw-metric-val">{threshold:.3f}</span>
+                    <span class="dw-metric-label">Threshold Indicator</span>
+                    <span class="dw-metric-val">{threshold:.2f}</span>
                   </div>
                 </div>
+                <div class="dw-section-label">Probability Comparison</div>
                 """
             )
 
@@ -921,36 +962,37 @@ with right:
                 width="stretch",
                 config={"displayModeBar": False},
                 key=f"threshold_bar_chart_{st.session_state.get('dw_file_hash')}",
-                alt=f"Abnormal probability {abn_prob*100:.2f}% compared to threshold {threshold*100:.1f}%",
+                alt=f"Comparison of Normal {(1-abn_prob)*100:.2f}% and Abnormal {abn_prob*100:.2f}% against threshold {threshold*100:.0f}%",
             )
 
             render_html(
                 """
                 <div class="dw-disclaimer">
-                  <strong>Screening notice:</strong> Values above represent raw CNN V2 sigmoid output
-                  probabilities, <em>not</em> diagnostic certainty or clinical advice.
+                  <strong>Medical Disclaimer:</strong> These values represent raw CNN V2 sigmoid output
+                  probabilities for preliminary screening support—<em>not</em> a medical diagnosis or
+                  diagnostic certainty. Consult a qualified healthcare professional for clinical evaluation.
                 </div>
                 """
             )
         else:
-            thr_text = f"{active_threshold_preview:.3f}" if active_threshold_preview is not None else "Unavailable"
-            idle_title = "Ready to analyze" if audio_valid else "Waiting for valid WAV"
+            thr_text = f"{active_threshold_preview:.2f}" if active_threshold_preview is not None else "N/A"
+            idle_title = "Ready for Analysis" if audio_valid else "Waiting for Valid WAV"
             idle_msg = (
-                "Click <strong>Analyze Heart Sound</strong> above to run CNN V2 inference."
+                "Click <strong>Analyze Heart Sound</strong> above to run CNN V2 screening."
                 if audio_valid
-                else "Upload a valid WAV recording on the left to enable analysis."
+                else "Upload a valid WAV recording on the left to activate the AI engine."
             )
             render_html(
                 f"""
                 <div class="dw-idle-card">
-                  <div class="awaiting-icon" style="margin:0 auto 10px auto;" aria-hidden="true">
+                  <div class="awaiting-icon" aria-hidden="true">
                     <svg viewBox="0 0 28 28" fill="none">
                       <path d="M2 14h6l2.5-6 4 12 3-8 2 2h6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </div>
-                  <h4 style="margin:0 0 4px 0;font-size:14.5px;color:#1C2621;">{idle_title}</h4>
-                  <p style="margin:0;font-size:12.5px;color:#5F6E66;">{idle_msg}</p>
-                  <div class="dw-idle-meta">CNN V2 &middot; Active threshold: <strong>{thr_text}</strong></div>
+                  <h4>{idle_title}</h4>
+                  <p>{idle_msg}</p>
+                  <div class="dw-idle-meta">CNN V2 &middot; Threshold: <strong>{thr_text}</strong></div>
                 </div>
                 """
             )
@@ -959,8 +1001,8 @@ with right:
             f"""
             <div class="backend-status {status_cls}">
               <span class="status-dot" aria-hidden="true"></span>
-              <span class="status-label">Backend</span>
-              <strong>{status_text}</strong>
+              <span class="status-label">Backend &middot; CNN V2</span>
+              <strong>{status_text} (t = {thr_label})</strong>
             </div>
             """
         )
