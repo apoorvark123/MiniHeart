@@ -1,11 +1,56 @@
-# Light theme aligned with MiniHeart assets/styles.css palette
+# HeartSoundAI — Warm Ivory, Forest Green & Muted Emerald Theme
 [theme]
 base = "light"
-primaryColor = "#0F5C6E"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F7F9"
-textColor = "#14212B"
-font = "sans-serif"
+primaryColor = "#1B4332"
+backgroundColor = "#FAF8F4"
+secondaryBackgroundColor = "#F1F3EF"
+codeBackgroundColor = "#ECEFE9"
+textColor = "#1C2621"
+linkColor = "#2D6A4F"
+borderColor = "#D7DFD8"
+codeTextColor = "#1F362B"
+greenColor = "#1F6E4A"
+greenBackgroundColor = "#EAF5EE"
+greenTextColor = "#144F35"
+orangeColor = "#9A6316"
+orangeBackgroundColor = "#FBF5E8"
+orangeTextColor = "#7A4C0E"
+redColor = "#A62C2B"
+redBackgroundColor = "#FAEDED"
+redTextColor = "#822020"
+grayColor = "#627069"
+font = "'Instrument Sans':https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'Fraunces':https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+baseFontSize = 15
+baseRadius = "14px"
+buttonRadius = "10px"
+showWidgetBorder = true
+linkUnderline = false
+paddingTop = "0.75rem"
+paddingBottom = "2.5rem"
+
+chartCategoricalColors = [
+    "#1B4332",
+    "#2D6A4F",
+    "#40916C",
+    "#74A88B",
+    "#9A6316",
+    "#A62C2B",
+    "#5E7166",
+]
+chartSequentialColors = [
+    "#F4F7F4",
+    "#E3ECE6",
+    "#C8DDD0",
+    "#A8C8B4",
+    "#82B096",
+    "#5C9678",
+    "#3E7D5E",
+    "#2D6A4F",
+    "#1B4332",
+    "#112B20",
+]
 
 [server]
 enableStaticServing = true

@@ -65,12 +65,12 @@ def build_heart_viewer_html(
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <style>
   :root {{
-    --bg: #FFFFFF;
-    --teal: #0F5C6E;
-    --teal-soft: rgba(15, 92, 110, 0.10);
-    --teal-border: rgba(15, 92, 110, 0.22);
-    --ink: #14212B;
-    --muted: #60717F;
+    --bg: #FCFBF8;
+    --accent: #1B4332;
+    --accent-soft: rgba(45, 106, 79, 0.12);
+    --accent-border: rgba(27, 67, 50, 0.22);
+    --ink: #1C2621;
+    --muted: #5F6E66;
   }}
   * {{
     box-sizing: border-box;
@@ -90,7 +90,7 @@ def build_heart_viewer_html(
     position: relative;
     width: 100%;
     height: 100%;
-    background: radial-gradient(circle at 50% 42%, #FFFFFF 0%, #F7FAFB 68%, #EFF5F7 100%);
+    background: radial-gradient(circle at 50% 42%, #FFFEFB 0%, #F7F8F4 66%, #ECF2ED 100%);
     overflow: hidden;
     touch-action: none;
   }}
@@ -120,7 +120,7 @@ def build_heart_viewer_html(
     align-items: center;
     justify-content: center;
     gap: 12px;
-    background: radial-gradient(circle at 50% 42%, #FFFFFF 0%, #F6FAFB 100%);
+    background: radial-gradient(circle at 50% 42%, #FFFEFB 0%, #F4F7F3 100%);
     z-index: 4;
     transition: opacity 0.35s ease, visibility 0.35s ease;
   }}
@@ -133,8 +133,8 @@ def build_heart_viewer_html(
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    border: 3px solid var(--teal-soft);
-    border-top-color: var(--teal);
+    border: 3px solid var(--accent-soft);
+    border-top-color: var(--accent);
     animation: spin 0.85s linear infinite;
   }}
   @keyframes spin {{
@@ -145,20 +145,20 @@ def build_heart_viewer_html(
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--teal);
+    color: var(--accent);
   }}
   .loader-progress {{
     width: 148px;
     height: 4px;
     border-radius: 999px;
-    background: rgba(15, 92, 110, 0.12);
+    background: rgba(27, 67, 50, 0.12);
     overflow: hidden;
   }}
   .loader-progress-bar {{
     width: 8%;
     height: 100%;
     border-radius: 999px;
-    background: var(--teal);
+    background: var(--accent);
     transition: width 0.2s ease;
   }}
 
@@ -185,11 +185,11 @@ def build_heart_viewer_html(
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    border: 1px solid var(--teal-border);
+    border: 1px solid var(--accent-border);
     background: rgba(255, 255, 255, 0.90);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    color: var(--teal);
+    color: var(--accent);
     border-radius: 999px;
     padding: 5px 10px;
     font-size: 11px;
@@ -206,13 +206,13 @@ def build_heart_viewer_html(
   }}
   .ctrl-btn:hover {{
     background: #FFFFFF;
-    border-color: var(--teal);
+    border-color: var(--accent);
     transform: translateY(-1px);
   }}
   .ctrl-btn.active {{
-    background: var(--teal);
+    background: var(--accent);
     color: #FFFFFF;
-    border-color: var(--teal);
+    border-color: var(--accent);
   }}
 
   .hint-pill {{
@@ -223,7 +223,7 @@ def build_heart_viewer_html(
     padding: 4px 10px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.88);
-    border: 1px solid rgba(15, 92, 110, 0.14);
+    border: 1px solid rgba(27, 67, 50, 0.14);
     color: var(--muted);
     font-size: 10.5px;
     font-weight: 500;
@@ -248,8 +248,8 @@ def build_heart_viewer_html(
     padding: 4px 10px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.90);
-    border: 1px solid rgba(15, 92, 110, 0.16);
-    color: var(--teal);
+    border: 1px solid rgba(27, 67, 50, 0.16);
+    color: var(--accent);
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -261,16 +261,16 @@ def build_heart_viewer_html(
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--teal);
+    background: var(--accent);
     transition: transform 0.09s ease, opacity 0.09s ease, background-color 0.12s ease;
   }}
   .mode-badge.beat-lub .mode-dot {{
     transform: scale(1.42);
-    background: #147488;
+    background: #2D6A4F;
   }}
   .mode-badge.beat-dub .mode-dot {{
     transform: scale(1.24);
-    background: #0F5C6E;
+    background: #1B4332;
   }}
 
   /* Subtle phase readout pill near bottom-left when ready */
@@ -281,8 +281,8 @@ def build_heart_viewer_html(
     padding: 3px 8px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.86);
-    border: 1px solid rgba(15, 92, 110, 0.14);
-    color: var(--teal);
+    border: 1px solid rgba(27, 67, 50, 0.14);
+    color: var(--accent);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -296,8 +296,8 @@ def build_heart_viewer_html(
     opacity: 1;
   }}
   .phase-pill.active-phase {{
-    background: rgba(15, 92, 110, 0.12);
-    border-color: rgba(15, 92, 110, 0.30);
+    background: rgba(27, 67, 50, 0.12);
+    border-color: rgba(27, 67, 50, 0.30);
   }}
 
   @media (max-width: 480px) {{
@@ -336,7 +336,7 @@ def build_heart_viewer_html(
     padding: 4px 9px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.90);
-    border: 1px solid rgba(15, 92, 110, 0.18);
+    border: 1px solid rgba(27, 67, 50, 0.18);
     color: var(--muted);
     font-size: 10px;
     font-weight: 600;
@@ -778,11 +778,11 @@ def build_heart_viewer_html(
       }}, 2500);
     }});
 
-    // Studio three-point lighting with subtle teal rim accent
-    const hemiLight = new THREE.HemisphereLight(0xfcfefe, 0xdce7ea, 0.9);
+    // Studio three-point lighting with subtle muted emerald rim accent
+    const hemiLight = new THREE.HemisphereLight(0xfcfbf7, 0xdfe8e1, 0.92);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf6, 1.9);
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.9);
     keyLight.position.set(3.2, 4.8, 4.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -797,18 +797,18 @@ def build_heart_viewer_html(
     keyLight.shadow.radius = 4;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xeef6f8, 0.85);
+    const fillLight = new THREE.DirectionalLight(0xf2f6f2, 0.85);
     fillLight.position.set(-4.0, 1.5, 2.8);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0x0f5c6e, 1.15);
+    const rimLight = new THREE.DirectionalLight(0x2d6a4f, 1.05);
     rimLight.position.set(-2.2, 2.8, -4.5);
     scene.add(rimLight);
 
     // Subtle soft shadow catcher underneath the heart
     const shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(14, 14),
-      new THREE.ShadowMaterial({{ opacity: 0.14, color: 0x0f5c6e }})
+      new THREE.ShadowMaterial({{ opacity: 0.14, color: 0x1b4332 }})
     );
     shadowPlane.rotation.x = -Math.PI / 2;
     shadowPlane.position.y = -1.65;

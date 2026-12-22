@@ -117,42 +117,42 @@ def decode_audio_for_display(file_bytes: bytes) -> dict:
 
 
 def build_real_waveform_figure(times: np.ndarray, amps: np.ndarray, duration: float) -> go.Figure:
-    """Build an interactive teal Plotly waveform from the actual uploaded recording."""
+    """Build an interactive forest-green Plotly waveform from the actual uploaded recording."""
     fig = go.Figure(
         go.Scatter(
             x=times,
             y=amps,
             mode="lines",
             name="Normalized PCG",
-            line={"color": "#0F5C6E", "width": 1.35},
+            line={"color": "#1B4332", "width": 1.4},
             fill="tozeroy",
-            fillcolor="rgba(15, 92, 110, 0.11)",
+            fillcolor="rgba(45, 106, 79, 0.13)",
             hovertemplate="Time: %{x:.2f} s<br>Amplitude: %{y:.3f}<extra></extra>",
         )
     )
     fig.update_layout(
-        paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#F9FCFD",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="#FCFBF8",
         height=175,
         margin=dict(l=40, r=12, t=8, b=34),
         xaxis={
-            "title": {"text": "Time (s)", "font": {"size": 10.5, "color": "#60717F"}},
+            "title": {"text": "Time (s)", "font": {"size": 10.5, "color": "#5F6E66"}},
             "range": [0, max(duration, 0.1)],
             "showgrid": True,
-            "gridcolor": "#E6EEF1",
+            "gridcolor": "#E6ECE7",
             "zeroline": False,
-            "tickfont": {"size": 10, "color": "#60717F"},
+            "tickfont": {"size": 10, "color": "#5F6E66"},
         },
         yaxis={
             "range": [-1.1, 1.1],
             "showgrid": True,
-            "gridcolor": "#E6EEF1",
+            "gridcolor": "#E6ECE7",
             "zeroline": True,
-            "zerolinecolor": "#C5D5DC",
-            "tickfont": {"size": 10, "color": "#60717F"},
+            "zerolinecolor": "#C2D2C6",
+            "tickfont": {"size": 10, "color": "#5F6E66"},
             "tickvals": [-1, 0, 1],
         },
-        font={"family": "Inter, Segoe UI, sans-serif"},
+        font={"family": "Instrument Sans, Segoe UI, sans-serif"},
         showlegend=False,
     )
     return fig
@@ -162,7 +162,7 @@ def build_probability_vs_threshold_figure(abn_prob: float, threshold: float, is_
     """Compact horizontal bar comparing raw abnormality probability against active threshold."""
     pct = max(0.0, min(abn_prob * 100.0, 100.0))
     thr_pct = threshold * 100.0
-    bar_color = "#1F6E52" if is_normal else "#B42318"
+    bar_color = "#1F6E4A" if is_normal else "#A62C2B"
     fig = go.Figure(
         go.Bar(
             x=[pct],
@@ -171,7 +171,7 @@ def build_probability_vs_threshold_figure(abn_prob: float, threshold: float, is_
             marker={"color": bar_color, "line": {"width": 0}},
             text=[f"{pct:.2f}%"],
             textposition="auto",
-            textfont={"size": 11, "color": "#FFFFFF" if pct >= 18 else "#14212B"},
+            textfont={"size": 11, "color": "#FFFFFF" if pct >= 18 else "#1C2621"},
             hovertemplate="Abnormal probability: %{x:.2f}%<extra></extra>",
         )
     )
@@ -179,24 +179,25 @@ def build_probability_vs_threshold_figure(abn_prob: float, threshold: float, is_
         x=thr_pct,
         line_width=2,
         line_dash="dash",
-        line_color="#0F5C6E",
+        line_color="#1B4332",
         annotation_text=f"Threshold {thr_pct:.0f}%",
         annotation_position="top",
-        annotation_font={"size": 10.5, "color": "#0F5C6E"},
+        annotation_font={"size": 10.5, "color": "#1B4332"},
     )
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="#F4F8FA",
+        plot_bgcolor="#F2F5F1",
         height=92,
         margin=dict(l=8, r=12, t=24, b=20),
         xaxis={
             "range": [0, 100],
             "ticksuffix": "%",
             "showgrid": True,
-            "gridcolor": "#E2EBEF",
-            "tickfont": {"size": 10, "color": "#60717F"},
+            "gridcolor": "#DFE7E1",
+            "tickfont": {"size": 10, "color": "#5F6E66"},
         },
         yaxis={"showticklabels": False},
+        font={"family": "Instrument Sans, Segoe UI, sans-serif"},
         showlegend=False,
     )
     return fig
@@ -267,10 +268,10 @@ def render_heart_media(css_class: str, alt_text: str) -> str:
 
 def build_metrics_bar_chart(eval_data: dict, chart_title: str) -> go.Figure:
     metric_labels = [
-        ("Accuracy", "accuracy", "#0F5C6E"),
-        ("Precision", "precision", "#2C7A8C"),
-        ("Recall", "recall", "#1F6E52"),
-        ("F1-score", "f1_score", "#9E2A3B"),
+        ("Accuracy", "accuracy", "#1B4332"),
+        ("Precision", "precision", "#2D6A4F"),
+        ("Recall", "recall", "#40916C"),
+        ("F1-score", "f1_score", "#A62C2B"),
     ]
     labels = [label for label, _, _ in metric_labels]
     values = [max(0.0, min(float(eval_data.get(key, 0.0)), 1.0)) * 100 for _, key, _ in metric_labels]
@@ -282,23 +283,23 @@ def build_metrics_bar_chart(eval_data: dict, chart_title: str) -> go.Figure:
             marker={"color": bar_colors},
             text=[f"{value:.2f}%" for value in values],
             textposition="outside",
-            textfont={"color": "#14212B", "size": 12},
+            textfont={"color": "#1C2621", "size": 12},
         )
     )
     fig.update_layout(
-        title={"text": chart_title, "font": {"size": 15, "color": "#14212B"}},
-        paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#FFFFFF",
+        title={"text": chart_title, "font": {"size": 15, "color": "#1C2621"}},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         height=310,
         margin=dict(l=20, r=20, t=50, b=28),
-        xaxis={"tickfont": {"color": "#41525F"}, "showgrid": False, "linecolor": "#DCE3E8"},
+        xaxis={"tickfont": {"color": "#394841"}, "showgrid": False, "linecolor": "#D4DDD5"},
         yaxis={
             "range": [0, 110],
             "ticksuffix": "%",
-            "gridcolor": "#EFF3F6",
-            "tickfont": {"color": "#60717F"},
+            "gridcolor": "#E6ECE7",
+            "tickfont": {"color": "#5F6E66"},
         },
-        font={"family": "Inter, Segoe UI, sans-serif"},
+        font={"family": "Instrument Sans, Segoe UI, sans-serif"},
     )
     return fig
 
@@ -309,7 +310,7 @@ def build_confusion_matrix_chart(matrix: list[list[int]], chart_title: str) -> g
             z=matrix,
             x=["Pred Normal", "Pred Abnormal"],
             y=["Actual Normal", "Actual Abnormal"],
-            colorscale=[[0, "#F0F5F7"], [1, "#0F5C6E"]],
+            colorscale=[[0, "#F2F6F2"], [0.45, "#A8C8B4"], [1, "#1B4332"]],
             text=matrix,
             texttemplate="%{text}",
             textfont={"size": 16},
@@ -317,13 +318,13 @@ def build_confusion_matrix_chart(matrix: list[list[int]], chart_title: str) -> g
         )
     )
     matrix_fig.update_layout(
-        title={"text": chart_title, "font": {"size": 15, "color": "#14212B"}},
-        paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#FFFFFF",
+        title={"text": chart_title, "font": {"size": 15, "color": "#1C2621"}},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         height=310,
         margin=dict(l=20, r=20, t=50, b=28),
         yaxis={"autorange": "reversed"},
-        font={"family": "Inter, Segoe UI, sans-serif", "color": "#14212B"},
+        font={"family": "Instrument Sans, Segoe UI, sans-serif", "color": "#1C2621"},
     )
     return matrix_fig
 
@@ -331,10 +332,10 @@ def build_confusion_matrix_chart(matrix: list[list[int]], chart_title: str) -> g
 def render_evaluation_block(eval_data: dict, heading: str, badge_text: str, chart_key: str, matrix_key: str) -> None:
     threshold = float(eval_data["threshold"])
     metric_labels = [
-        ("Accuracy", "accuracy", "#0F5C6E"),
-        ("Abnormal Precision", "precision", "#2C7A8C"),
-        ("Abnormal Recall", "recall", "#1F6E52"),
-        ("Abnormal F1-score", "f1_score", "#9E2A3B"),
+        ("Accuracy", "accuracy", "#1B4332"),
+        ("Abnormal Precision", "precision", "#2D6A4F"),
+        ("Abnormal Recall", "recall", "#40916C"),
+        ("Abnormal F1-score", "f1_score", "#A62C2B"),
     ]
     render_html(
         f"""
@@ -477,39 +478,6 @@ with hero_left:
 with hero_right:
     glb_ready = ensure_static_heart_model()
     with st.container(key="anatomy_3d_card", border=True):
-        st.markdown(
-            """
-            <style>
-            .st-key-anatomy_3d_card {
-                background: #FFFFFF;
-                border: 1px solid #DCE3E8 !important;
-                border-radius: 18px !important;
-                padding: 0.55rem 0.55rem 0.85rem 0.55rem !important;
-                box-shadow: 0 18px 42px -28px rgba(15, 92, 110, 0.30);
-                overflow: hidden;
-            }
-            .st-key-anatomy_3d_card iframe {
-                border-radius: 13px;
-                display: block;
-            }
-            .anatomy-attribution {
-                font-size: 11px;
-                color: #60717F;
-                padding: 6px 10px 0 10px;
-                line-height: 1.35;
-            }
-            .anatomy-attribution a {
-                color: #0F5C6E;
-                text-decoration: none;
-                font-weight: 500;
-            }
-            .anatomy-attribution a:hover {
-                text-decoration: underline;
-            }
-            </style>
-            """,
-            unsafe_allow_html=True,
-        )
         if glb_ready:
             viewer_html = build_heart_viewer_html(heart_data_uri)
             st.iframe(
@@ -528,7 +496,7 @@ with hero_right:
             )
         render_html(
             """
-            <div class="anatomy-caption" style="padding:10px 10px 0 10px;">
+            <div class="anatomy-caption">
               <div class="caption-text">
                 <span class="caption-title">Human Heart &mdash; Anterior View</span>
                 <span class="caption-detail">Interactive 3D model &middot; Aorta, pulmonary trunk, ventricles &amp; vessels</span>
@@ -753,8 +721,8 @@ with left:
                       <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </div>
-                  <h4 style="margin:0 0 4px 0;font-size:14px;color:#14212B;">Ready for phonocardiogram input</h4>
-                  <p style="margin:0;font-size:12.5px;color:#60717F;">Drop a WAV file above to preview playback and its real waveform.</p>
+                  <h4 style="margin:0 0 4px 0;font-size:14px;color:#1C2621;">Ready for phonocardiogram input</h4>
+                  <p style="margin:0;font-size:12.5px;color:#5F6E66;">Drop a WAV file above to preview playback and its real waveform.</p>
                 </div>
                 """
             )
@@ -841,7 +809,7 @@ with right:
             threshold = float(persisted.get("threshold", 0.60))
             is_normal = label == "NORMAL"
             kind = "normal" if is_normal else "abnormal"
-            accent = "#1F6E52" if is_normal else "#B42318"
+            accent = "#1F6E4A" if is_normal else "#A62C2B"
             status_eyebrow = "Within Normal Range" if is_normal else "Flagged Above Threshold"
             banner_copy = (
                 "The CNN V2 abnormality score is below the active decision boundary."
@@ -870,12 +838,12 @@ with right:
                     gauge={
                         "axis": {"range": [0, 100], "visible": False},
                         "bar": {"color": accent, "thickness": 0.24},
-                        "bgcolor": "#EFF3F6",
+                        "bgcolor": "#E8EEE9",
                         "borderwidth": 0,
                     },
                     title={
                         "text": "PREDICTED CLASS CONFIDENCE",
-                        "font": {"size": 10.5, "color": "#60717F"},
+                        "font": {"size": 10.5, "color": "#5F6E66"},
                     },
                 )
             )
@@ -883,7 +851,7 @@ with right:
                 height=168,
                 margin=dict(l=18, r=18, t=26, b=4),
                 paper_bgcolor="rgba(0,0,0,0)",
-                font={"family": "Inter, Segoe UI, sans-serif"},
+                font={"family": "Instrument Sans, Segoe UI, sans-serif"},
             )
             st.plotly_chart(
                 gauge,
@@ -949,8 +917,8 @@ with right:
                       <path d="M2 14h6l2.5-6 4 12 3-8 2 2h6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </div>
-                  <h4 style="margin:0 0 4px 0;font-size:14.5px;color:#14212B;">{idle_title}</h4>
-                  <p style="margin:0;font-size:12.5px;color:#60717F;">{idle_msg}</p>
+                  <h4 style="margin:0 0 4px 0;font-size:14.5px;color:#1C2621;">{idle_title}</h4>
+                  <p style="margin:0;font-size:12.5px;color:#5F6E66;">{idle_msg}</p>
                   <div class="dw-idle-meta">CNN V2 &middot; Active threshold: <strong>{thr_text}</strong></div>
                 </div>
                 """
