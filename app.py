@@ -439,36 +439,64 @@ with st.container(key="top_nav"):
 # ---------------------------------------------------------------------------
 # Section 1: Home / Hero
 # ---------------------------------------------------------------------------
-hero_left, hero_right = st.columns([1.0, 1.0], gap="large", vertical_alignment="center")
+hero_left, hero_right = st.columns([0.92, 1.08], gap="large", vertical_alignment="center")
 
 with hero_left:
     render_html(
         """
-        <div id="section-home" class="hero-copy page-anchor home-anchor">
+        <div id="section-home" class="hero-copy page-anchor home-anchor hs-reveal">
           <div class="eyebrow-tag">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            AI Cardiology Platform
+            Clinical AI Research Prototype &middot; CNN V2
           </div>
-          <h1>HeartSound <span>AI</span></h1>
+          <h1>HeartSound <em class="brand-ai">AI</em></h1>
           <h2>Intelligent Heart Sound Classification</h2>
           <p class="hero-lead">
-            Transform heart sound recordings into rapid AI-assisted screening insights
-            using advanced audio preprocessing and deep learning.
+            Transform phonocardiogram (PCG) recordings into transparent AI-assisted
+            screening insights using 40&times;160 MFCC acoustic modeling and an
+            interactive 3D cardiac visualization.
           </p>
         </div>
         """
     )
     with st.container(key="hero_cta_wrap"):
-        st.button(
-            "Explore Analysis  →",
-            type="primary",
-            key="explore_analysis_btn",
-            on_click=go_to,
-            args=("Heart Sound Analysis",),
-        )
+        cta1, cta2 = st.columns([1.1, 1.0], gap="small")
+        with cta1:
+            st.button(
+                "Analyze Heart Sound  →",
+                type="primary",
+                key="explore_analysis_btn",
+                on_click=go_to,
+                args=("Heart Sound Analysis",),
+                width="stretch",
+            )
+        with cta2:
+            st.button(
+                "Model Benchmarks",
+                key="explore_benchmarks_btn",
+                on_click=go_to,
+                args=("Model Performance",),
+                width="stretch",
+            )
     render_html(
         """
-        <div class="spec-row" aria-label="Supported technologies">
+        <div class="hero-stats-row hs-reveal" aria-label="Verified project specifications">
+          <div class="hero-stat-item">
+            <strong>3,240</strong>
+            <span>PCG Recordings</span>
+          </div>
+          <div class="hero-stat-sep" aria-hidden="true"></div>
+          <div class="hero-stat-item">
+            <strong>90.12%</strong>
+            <span>V2 Benchmark</span>
+          </div>
+          <div class="hero-stat-sep" aria-hidden="true"></div>
+          <div class="hero-stat-item">
+            <strong>72 BPM</strong>
+            <span>Live 3D Sync</span>
+          </div>
+        </div>
+        <div class="spec-row hs-reveal" aria-label="Supported technologies">
           <span>WAV Audio</span>
           <i aria-hidden="true"></i>
           <span>MFCC Features</span>
@@ -486,8 +514,8 @@ with hero_right:
             st.iframe(
                 viewer_html,
                 width="stretch",
-                height=400,
-                alt="Interactive 3D anatomical human heart model with orbit rotation and zoom",
+                height=495,
+                alt="Interactive 3D anatomical human heart model with orbit rotation, zoom, 72 BPM lub-dub animation, and optional sound",
             )
         else:
             render_html(

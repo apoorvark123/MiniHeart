@@ -309,9 +309,10 @@ div[class*="st-key-nav_active_"] button {
   margin: 0 0 0.45rem 0;
 }
 
-.hero-copy h1 span {
+.hero-copy h1 .brand-ai {
   color: var(--emerald);
   font-style: italic;
+  font-weight: 600;
 }
 
 .hero-copy h2 {
@@ -1788,15 +1789,67 @@ div[class*="st-key-metrics_grid_"] [data-testid="stMarkdown"] {
 
 /* Narrow tablet / phone (<= 768px): clean stacked navbar, hero, and footer */
 @media (max-width: 768px) {
+  .block-container,
+  [data-testid="stMainBlockContainer"] {
+    padding-left: 0.9rem !important;
+    padding-right: 0.9rem !important;
+  }
+
+  /* Override Streamlit's inline column percentage widths so stacked blocks go full-width */
+  [data-testid="stHorizontalBlock"] {
+    flex-direction: column !important;
+    gap: 14px !important;
+  }
+
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+  }
+
   .st-key-top_nav {
     position: relative !important;
     top: 0 !important;
-    padding: 0.7rem !important;
+    padding: 0.8rem 0.8rem !important;
+  }
+
+  .st-key-top_nav [data-testid="stVerticalBlock"] {
+    gap: 10px !important;
+  }
+
+  .st-key-top_nav > div > [data-testid="stHorizontalBlock"] {
+    gap: 10px !important;
+  }
+
+  .nav-brand {
+    justify-content: center;
+    width: 100%;
+    padding: 4px 0 8px 0 !important;
+    margin-bottom: 6px !important;
+    min-height: 44px;
+    align-items: center;
   }
 
   .st-key-top_nav [data-testid="stHorizontalBlock"] {
-    flex-wrap: wrap !important;
+    row-gap: 12px !important;
+  }
+
+  /* Keep the 4 nav links in a crisp 2x2 grid (overriding full-width rule above) */
+  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: initial !important;
   }
 
   .st-key-top_nav [data-testid="stButton"] button {
@@ -1804,6 +1857,27 @@ div[class*="st-key-metrics_grid_"] [data-testid="stMarkdown"] {
     padding: 0.38rem 0.5rem !important;
     height: 36px !important;
     min-height: 36px !important;
+    width: 100% !important;
+  }
+
+  /* Dual hero CTAs stack full-width cleanly on narrow phones (zero truncation) */
+  .st-key-hero_cta_wrap [data-testid="stHorizontalBlock"] {
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+
+  .st-key-hero_cta_wrap [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  .st-key-hero_cta_wrap [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+    width: 100% !important;
+    min-width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .eyebrow-tag {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.3;
+    border-radius: 14px;
   }
 
   .spec-row {
@@ -1830,7 +1904,7 @@ div[class*="st-key-metrics_grid_"] [data-testid="stMarkdown"] {
   }
 }
 
-/* Small mobile (390px): single-column cards, zero horizontal scroll */
+/* Small mobile (390px): compact cards & 3D frame, zero horizontal scroll */
 @media (max-width: 520px) {
   .block-container,
   [data-testid="stMainBlockContainer"] {
@@ -1838,34 +1912,15 @@ div[class*="st-key-metrics_grid_"] [data-testid="stMarkdown"] {
     padding-right: 0.75rem !important;
   }
 
-  div[class*="st-key-metrics_grid_"] [data-testid="stColumn"],
-  div[class*="st-key-metrics_grid_"] [data-testid="column"] {
-    flex: 1 1 100% !important;
-    min-width: 100% !important;
-  }
-
-  .st-key-top_nav > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-  .st-key-top_nav > div > [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-    width: 100% !important;
-    flex: 1 1 100% !important;
-  }
-
-  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] {
+  div[class*="st-key-metrics_grid_"] [data-testid="stHorizontalBlock"] {
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 6px !important;
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
   }
 
-  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-    width: auto !important;
-    min-width: 0 !important;
-  }
-
-  .nav-brand {
-    justify-content: center;
-    width: 100%;
-    margin-bottom: 4px;
+  .hero-copy h1 {
+    font-size: 2.35rem !important;
+    line-height: 1.06 !important;
   }
 
   .metric-card {
@@ -1878,10 +1933,168 @@ div[class*="st-key-metrics_grid_"] [data-testid="stMarkdown"] {
   }
 
   .st-key-anatomy_3d_card iframe {
-    height: 340px !important;
+    height: 360px !important;
   }
 
   .dw-result-heading {
     font-size: 23px;
+  }
+}
+
+/* ===========================================================================
+   Premium Hero Polish: Entrance Animations, Verified Stats Row & Ambient Glow
+=========================================================================== */
+html {
+  scroll-behavior: smooth;
+}
+
+@keyframes hsFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hsAmbientDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(14px, -10px, 0) scale(1.04); }
+}
+
+/* Subtle drifting ambient botanical glow on ivory canvas (zero JS overhead) */
+[data-testid="stAppViewContainer"]::before {
+  content: "";
+  position: fixed;
+  top: -120px;
+  right: -120px;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(64, 145, 108, 0.10) 0%, transparent 66%);
+  pointer-events: none;
+  z-index: 0;
+  animation: hsAmbientDrift 14s ease-in-out infinite;
+}
+
+[data-testid="stAppViewContainer"]::after {
+  content: "";
+  position: fixed;
+  bottom: -140px;
+  left: -140px;
+  width: 480px;
+  height: 480px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(27, 67, 50, 0.08) 0%, transparent 68%);
+  pointer-events: none;
+  z-index: 0;
+  animation: hsAmbientDrift 18s ease-in-out infinite reverse;
+}
+
+.hs-reveal,
+.process-strip,
+.section-header,
+.metric-card,
+.about-overview,
+.pipeline-section,
+.info-split,
+.site-footer {
+  animation: hsFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.process-item:nth-child(2) { animation-delay: 0.08s; }
+.process-item:nth-child(3) { animation-delay: 0.16s; }
+
+/* Premium hero stats row (real verified project specs) */
+.hero-stats-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0.25rem 0 1rem 0;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: rgba(255, 254, 251, 0.84);
+  border: 1px solid rgba(27, 67, 50, 0.11);
+  box-shadow: 0 10px 24px -18px rgba(20, 42, 33, 0.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.hero-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hero-stat-item strong {
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--forest);
+}
+
+.hero-stat-item span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.hero-stat-sep {
+  width: 1px;
+  height: 28px;
+  background: rgba(27, 67, 50, 0.14);
+}
+
+/* Dual hero CTA alignment */
+.st-key-hero_cta_wrap [data-testid="stButton"] button {
+  min-height: 44px !important;
+  height: 44px !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+}
+
+.st-key-anatomy_3d_card {
+  animation: hsFadeUp 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow:
+    0 28px 64px -30px rgba(27, 67, 50, 0.30),
+    0 2px 10px -4px rgba(27, 67, 50, 0.08) !important;
+}
+
+@media (max-width: 520px) {
+  .hero-stats-row {
+    width: 100%;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .hero-stat-sep {
+    display: none;
+  }
+  .st-key-anatomy_3d_card iframe {
+    height: 365px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-reveal,
+  .process-strip,
+  .section-header,
+  .metric-card,
+  .about-overview,
+  .pipeline-section,
+  .info-split,
+  .site-footer,
+  .st-key-anatomy_3d_card,
+  [data-testid="stAppViewContainer"]::before,
+  [data-testid="stAppViewContainer"]::after {
+    animation: none !important;
   }
 }

@@ -90,7 +90,7 @@ def build_heart_viewer_html(
     position: relative;
     width: 100%;
     height: 100%;
-    background: radial-gradient(circle at 50% 42%, #FFFEFB 0%, #F7F8F4 66%, #ECF2ED 100%);
+    background: radial-gradient(circle at 50% 40%, #FFFEFB 0%, #F6F8F3 52%, #E6EFE8 100%);
     overflow: hidden;
     touch-action: none;
   }}
@@ -215,6 +215,72 @@ def build_heart_viewer_html(
     border-color: var(--accent);
   }}
 
+  /* Small floating glassmorphic medical info cards (real verified specs) */
+  .float-card {{
+    position: absolute;
+    padding: 8px 11px;
+    border-radius: 12px;
+    background: rgba(255, 254, 251, 0.86);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(27, 67, 50, 0.14);
+    box-shadow: 0 10px 24px -16px rgba(20, 42, 33, 0.28);
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }}
+  .float-card.ready {{
+    opacity: 1;
+    transform: translateY(0);
+  }}
+  .float-card-label {{
+    display: block;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #2D6A4F;
+    margin-bottom: 1px;
+  }}
+  .float-card-val {{
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #1C2621;
+    line-height: 1.2;
+    white-space: nowrap;
+  }}
+  .float-card.fc-tl {{
+    top: 52px;
+    left: 14px;
+    animation: fcDriftA 5.8s ease-in-out infinite;
+  }}
+  .float-card.fc-bl {{
+    bottom: 46px;
+    left: 14px;
+    animation: fcDriftB 6.4s ease-in-out infinite;
+  }}
+  .float-card.fc-br {{
+    bottom: 46px;
+    right: 14px;
+    animation: fcDriftA 6.9s ease-in-out infinite reverse;
+  }}
+  @keyframes fcDriftA {{
+    0%, 100% {{ margin-top: 0px; }}
+    50% {{ margin-top: -5px; }}
+  }}
+  @keyframes fcDriftB {{
+    0%, 100% {{ margin-bottom: 0px; }}
+    50% {{ margin-bottom: 5px; }}
+  }}
+  @media (max-width: 560px) {{
+    .float-card {{
+      display: none;
+    }}
+  }}
+
   .hint-pill {{
     position: absolute;
     bottom: 10px;
@@ -320,7 +386,73 @@ def build_heart_viewer_html(
       padding: 4px 7px;
       font-size: 10px;
     }}
-    .hint-pill {{
+    /* Small floating glassmorphic medical info cards (real verified specs) */
+  .float-card {{
+    position: absolute;
+    padding: 8px 11px;
+    border-radius: 12px;
+    background: rgba(255, 254, 251, 0.86);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(27, 67, 50, 0.14);
+    box-shadow: 0 10px 24px -16px rgba(20, 42, 33, 0.28);
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }}
+  .float-card.ready {{
+    opacity: 1;
+    transform: translateY(0);
+  }}
+  .float-card-label {{
+    display: block;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #2D6A4F;
+    margin-bottom: 1px;
+  }}
+  .float-card-val {{
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #1C2621;
+    line-height: 1.2;
+    white-space: nowrap;
+  }}
+  .float-card.fc-tl {{
+    top: 52px;
+    left: 14px;
+    animation: fcDriftA 5.8s ease-in-out infinite;
+  }}
+  .float-card.fc-bl {{
+    bottom: 46px;
+    left: 14px;
+    animation: fcDriftB 6.4s ease-in-out infinite;
+  }}
+  .float-card.fc-br {{
+    bottom: 46px;
+    right: 14px;
+    animation: fcDriftA 6.9s ease-in-out infinite reverse;
+  }}
+  @keyframes fcDriftA {{
+    0%, 100% {{ margin-top: 0px; }}
+    50% {{ margin-top: -5px; }}
+  }}
+  @keyframes fcDriftB {{
+    0%, 100% {{ margin-bottom: 0px; }}
+    50% {{ margin-bottom: 5px; }}
+  }}
+  @media (max-width: 560px) {{
+    .float-card {{
+      display: none;
+    }}
+  }}
+
+  .hint-pill {{
       font-size: 9.5px;
       padding: 3px 8px;
       bottom: 8px;
@@ -388,6 +520,19 @@ def build_heart_viewer_html(
   <canvas id="scene-canvas"></canvas>
 
   <div class="phase-pill" id="phase-pill">Diastole &middot; Audio: Muted</div>
+  <div class="float-card fc-tl" id="fc-tl">
+    <span class="float-card-label">Acoustic Input</span>
+    <span class="float-card-val">2 kHz &middot; Mono WAV</span>
+  </div>
+  <div class="float-card fc-bl" id="fc-bl">
+    <span class="float-card-label">Model Size</span>
+    <span class="float-card-val">27,857 Params</span>
+  </div>
+  <div class="float-card fc-br" id="fc-br">
+    <span class="float-card-label">Cardiac Cycle</span>
+    <span class="float-card-val">LUB &middot; DUB &middot; 72 BPM</span>
+  </div>
+
   <div class="hint-pill" id="hint-pill">Drag to rotate &middot; Scroll or pinch to zoom</div>
 
   <div id="loader-overlay">
@@ -420,6 +565,7 @@ def build_heart_viewer_html(
     if (controls) controls.classList.remove("ready");
     if (hint) hint.classList.remove("ready");
     if (phase) phase.classList.remove("ready");
+    document.querySelectorAll(".float-card").forEach(function (c) {{ c.classList.remove("ready"); }});
     if (badge) badge.style.display = "none";
     if (note && reason) note.textContent = reason;
     if (fb) fb.classList.add("active");
@@ -460,6 +606,7 @@ def build_heart_viewer_html(
   const loaderLabel = document.getElementById("loader-label");
   const controlsWrap = document.getElementById("controls");
   const hintPill = document.getElementById("hint-pill");
+  const floatCards = document.querySelectorAll(".float-card");
   const modeBadge = document.getElementById("mode-badge");
   const phasePill = document.getElementById("phase-pill");
   const btnSound = document.getElementById("btn-sound");
@@ -863,7 +1010,7 @@ def build_heart_viewer_html(
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -932,9 +1079,35 @@ def build_heart_viewer_html(
     fillLight.position.set(-4.0, 1.5, 2.8);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0x2d6a4f, 1.05);
-    rimLight.position.set(-2.2, 2.8, -4.5);
+    const rimLight = new THREE.DirectionalLight(0x2d6a4f, 1.35);
+    rimLight.position.set(-2.6, 3.0, -4.2);
     scene.add(rimLight);
+
+    const rimLightWarm = new THREE.DirectionalLight(0x74a88b, 0.78);
+    rimLightWarm.position.set(3.0, -1.2, -3.6);
+    scene.add(rimLightWarm);
+
+    // Subtle drifting botanical sage ambient particles behind the heart
+    const pCount = 42;
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {{
+      const theta = Math.random() * Math.PI * 2;
+      const rad = 2.1 + Math.random() * 2.2;
+      pPos[i * 3]     = Math.cos(theta) * rad;
+      pPos[i * 3 + 1] = (Math.random() - 0.5) * 4.2;
+      pPos[i * 3 + 2] = Math.sin(theta) * rad - 1.2;
+    }}
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({{
+      color: 0x40916c,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    }});
+    const ambientParticles = new THREE.Points(pGeo, pMat);
+    scene.add(ambientParticles);
 
     // Subtle soft shadow catcher underneath the heart
     const shadowPlane = new THREE.Mesh(
@@ -960,6 +1133,7 @@ def build_heart_viewer_html(
     }}
 
     let baseScale = new THREE.Vector3(1, 1, 1);
+    let baseModelY = 0;
 
     function frameModel(object) {{
       const box = new THREE.Box3().setFromObject(object);
@@ -971,9 +1145,10 @@ def build_heart_viewer_html(
 
       // Normalize scale so tallest dimension is ~2.78 scene units
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
-      const scale = 2.92 / maxDim;
+      const scale = 3.22 / maxDim;
       object.scale.multiplyScalar(scale);
       baseScale.copy(object.scale);
+      baseModelY = object.position.y;
 
       // Position floor shadow just below the heart base
       const scaledBox = new THREE.Box3().setFromObject(object);
@@ -983,9 +1158,9 @@ def build_heart_viewer_html(
       const fovRad = THREE.MathUtils.degToRad(camera.fov);
       const fitHeight = sphere.radius / Math.sin(fovRad / 2);
       const fitWidth = fitHeight / Math.max(camera.aspect, 0.7);
-      const dist = Math.max(fitHeight, fitWidth) * 0.88;
+      const dist = Math.max(fitHeight, fitWidth) * 0.79;
 
-      defaultCameraPos = new THREE.Vector3(0.0, 0.08, dist);
+      defaultCameraPos = new THREE.Vector3(0.0, 0.14, dist);
       camera.position.copy(defaultCameraPos);
       controls.target.copy(defaultTarget);
       controls.minDistance = sphere.radius * 1.45;
@@ -1039,6 +1214,7 @@ def build_heart_viewer_html(
         controlsWrap.classList.add("ready");
         hintPill.classList.add("ready");
         phasePill.classList.add("ready");
+        floatCards.forEach((c) => c.classList.add("ready"));
 
         // Single master heartbeat clock synchronizing deformation + audio
         let prevTimeMs = performance.now();
@@ -1046,6 +1222,7 @@ def build_heart_viewer_html(
         let lubFired = false;
         let dubFired = false;
         let lastPhase = "";
+        let elapsedSec = 0;
 
         function animate(nowMs) {{
           window.__hsRafId = requestAnimationFrame(animate);
@@ -1081,6 +1258,14 @@ def build_heart_viewer_html(
           for (let i = 0; i < morphMeshes.length; i++) {{
             morphMeshes[i].morphTargetInfluences[0] = amp;
           }}
+
+          // Subtle floating levitation + gentle particle drift (calm medical feel)
+          elapsedSec += dt;
+          const floatOffset = Math.sin(elapsedSec * 1.15) * 0.055;
+          model.position.y = baseModelY + floatOffset;
+          ambientParticles.rotation.y = elapsedSec * 0.045;
+          ambientParticles.position.y = Math.sin(elapsedSec * 0.45) * 0.08;
+          shadowPlane.material.opacity = 0.15 - floatOffset * 0.35;
 
           // Very subtle complementary anisotropic volume breathing (~1.0% - 1.4%)
           model.scale.set(
