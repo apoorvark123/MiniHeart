@@ -1,4 +1,12 @@
-"""Interactive Three.js viewer for assets/3d/realistic_human_heart.glb."""
+"""Interactive Three.js viewer for assets/3d/realistic_human_heart.glb.
+
+Features:
+- Anatomically guided GPU morph-target lub-dub heartbeat at ~72 BPM
+- Synchronized Web Audio API stethoscope-style LUB-DUB sound (muted by default)
+- Smooth automatic rotation, mouse drag/zoom, and mobile touch controls
+- Realistic studio lighting, soft shadows, clean white & teal medical styling
+- Automatic fallback to assets/anatomical-heart-3d.jpg on any load/WebGL failure
+"""
 
 from __future__ import annotations
 
@@ -40,7 +48,7 @@ def build_heart_viewer_html(
     *,
     force_fallback_url: str | None = None,
 ) -> str:
-    """Return self-contained HTML for the responsive Three.js heart viewer.
+    """Return self-contained HTML for the responsive Three.js beating heart viewer.
 
     Args:
         fallback_image_uri: Base64 data URI for `assets/anatomical-heart-3d.jpg`.
@@ -160,6 +168,8 @@ def build_heart_viewer_html(
     top: 12px;
     right: 12px;
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
     z-index: 5;
     opacity: 0;
@@ -172,19 +182,27 @@ def build_heart_viewer_html(
   }}
   .ctrl-btn {{
     appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     border: 1px solid var(--teal-border);
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.90);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     color: var(--teal);
     border-radius: 999px;
-    padding: 5px 11px;
+    padding: 5px 10px;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.02em;
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(20, 33, 43, 0.08);
-    transition: background 0.18s ease, transform 0.15s ease, border-color 0.18s ease;
+    transition: background 0.18s ease, transform 0.15s ease, border-color 0.18s ease, color 0.18s ease;
+  }}
+  .ctrl-btn svg {{
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
   }}
   .ctrl-btn:hover {{
     background: #FFFFFF;
@@ -204,7 +222,7 @@ def build_heart_viewer_html(
     transform: translateX(-50%);
     padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.86);
+    background: rgba(255, 255, 255, 0.88);
     border: 1px solid rgba(15, 92, 110, 0.14);
     color: var(--muted);
     font-size: 10.5px;
@@ -229,20 +247,67 @@ def build_heart_viewer_html(
     gap: 6px;
     padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.90);
     border: 1px solid rgba(15, 92, 110, 0.16);
     color: var(--teal);
     font-size: 10.5px;
     font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    z-index: 5;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }}
+  .mode-dot {{
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--teal);
+    transition: transform 0.09s ease, opacity 0.09s ease, background-color 0.12s ease;
+  }}
+  .mode-badge.beat-lub .mode-dot {{
+    transform: scale(1.42);
+    background: #147488;
+  }}
+  .mode-badge.beat-dub .mode-dot {{
+    transform: scale(1.24);
+    background: #0F5C6E;
+  }}
+
+  /* Subtle phase readout pill near bottom-left when ready */
+  .phase-pill {{
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(15, 92, 110, 0.14);
+    color: var(--teal);
+    font-size: 10px;
+    font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     z-index: 5;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease, background 0.15s ease;
   }}
-  .mode-dot {{
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--teal);
+  .phase-pill.ready {{
+    opacity: 1;
+  }}
+  .phase-pill.active-phase {{
+    background: rgba(15, 92, 110, 0.12);
+    border-color: rgba(15, 92, 110, 0.30);
+  }}
+
+  @media (max-width: 480px) {{
+    .phase-pill {{
+      display: none;
+    }}
+    .ctrl-btn {{
+      padding: 4px 8px;
+      font-size: 10.5px;
+    }}
   }}
 
   /* Fallback static image */
@@ -279,19 +344,33 @@ def build_heart_viewer_html(
 </style>
 </head>
 <body>
-<div id="viewer-root" aria-label="Interactive 3D anatomical human heart model">
+<div id="viewer-root" aria-label="Interactive beating 3D anatomical human heart model at 72 BPM">
   <div class="mode-badge" id="mode-badge">
     <span class="mode-dot" aria-hidden="true"></span>
-    3D Anatomy
+    <span id="badge-text">72 BPM · 3D</span>
   </div>
 
   <div class="controls" id="controls">
-    <button type="button" class="ctrl-btn active" id="btn-rotate" aria-pressed="true">Pause</button>
-    <button type="button" class="ctrl-btn" id="btn-reset">Reset</button>
+    <button type="button" class="ctrl-btn" id="btn-sound" aria-pressed="false" title="Toggle synchronized lub-dub heartbeat sound">
+      <svg id="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+      <svg id="icon-sound-on" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <span id="sound-label">Sound Off</span>
+    </button>
+    <button type="button" class="ctrl-btn active" id="btn-rotate" aria-pressed="true" title="Toggle automatic rotation">Pause</button>
+    <button type="button" class="ctrl-btn" id="btn-reset" title="Reset camera view">Reset</button>
   </div>
 
   <canvas id="scene-canvas"></canvas>
 
+  <div class="phase-pill" id="phase-pill">Diastole</div>
   <div class="hint-pill" id="hint-pill">Drag to rotate &middot; Scroll or pinch to zoom</div>
 
   <div id="loader-overlay">
@@ -318,10 +397,12 @@ def build_heart_viewer_html(
     var badge = document.getElementById("mode-badge");
     var controls = document.getElementById("controls");
     var hint = document.getElementById("hint-pill");
+    var phase = document.getElementById("phase-pill");
     var note = document.getElementById("fallback-note");
     if (loader) loader.classList.add("hidden");
     if (controls) controls.classList.remove("ready");
     if (hint) hint.classList.remove("ready");
+    if (phase) phase.classList.remove("ready");
     if (badge) badge.style.display = "none";
     if (note && reason) note.textContent = reason;
     if (fb) fb.classList.add("active");
@@ -362,6 +443,12 @@ def build_heart_viewer_html(
   const loaderLabel = document.getElementById("loader-label");
   const controlsWrap = document.getElementById("controls");
   const hintPill = document.getElementById("hint-pill");
+  const modeBadge = document.getElementById("mode-badge");
+  const phasePill = document.getElementById("phase-pill");
+  const btnSound = document.getElementById("btn-sound");
+  const soundLabel = document.getElementById("sound-label");
+  const iconSoundOff = document.getElementById("icon-sound-off");
+  const iconSoundOn = document.getElementById("icon-sound-on");
   const btnRotate = document.getElementById("btn-rotate");
   const btnReset = document.getElementById("btn-reset");
 
@@ -383,6 +470,254 @@ def build_heart_viewer_html(
     }} catch (_e) {{
       return false;
     }}
+  }}
+
+  // -------------------------------------------------------------------------
+  // Synchronized 72 BPM Physiological Cardiac Cycle (Single Master Clock)
+  // -------------------------------------------------------------------------
+  const BPM = 72;
+  const BEAT_PERIOD = 60 / BPM; // 0.83333 seconds per cycle
+  const LUB_TRIGGER = 0.015;    // S1 onset (AV valve closure)
+  const DUB_TRIGGER = 0.295;    // S2 onset (semilunar valve closure)
+
+  function smoothstep(edge0, edge1, x) {{
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }}
+
+  /**
+   * Returns anatomical morph displacement weight in [-0.34, +1.00]
+   * and current cycle phase label for time t in [0, BEAT_PERIOD).
+   * - LUB (0.00 - 0.14s): smooth rapid ventricular expansion (+1.0 peak)
+   * - Systolic contraction (0.14 - 0.28s): natural contraction below baseline (-0.30)
+   * - DUB (0.28 - 0.41s): smaller crisper rebound (+0.52) & contraction (-0.18)
+   * - Diastolic pause (0.41 - 0.833s): calm return to resting baseline (0.0)
+   */
+  function evaluateCardiacCycle(t) {{
+    let amp = 0;
+    let phase = "Diastole";
+
+    if (t < 0.055) {{
+      // Rapid LUB rise (expansion)
+      const u = smoothstep(0.0, 0.055, t);
+      amp = u * 1.0;
+      phase = "LUB · S1";
+    }} else if (t < 0.145) {{
+      // LUB fall transitioning smoothly toward systolic contraction
+      const u = smoothstep(0.055, 0.145, t);
+      amp = 1.0 - 1.28 * u; // +1.0 -> -0.28
+      phase = t < 0.105 ? "LUB · S1" : "Contraction";
+    }} else if (t < 0.245) {{
+      // Sustained natural systolic contraction
+      const u = smoothstep(0.145, 0.245, t);
+      amp = -0.28 - 0.04 * Math.sin(u * Math.PI);
+      phase = "Contraction";
+    }} else if (t < 0.305) {{
+      // DUB onset (secondary rebound expansion)
+      const u = smoothstep(0.245, 0.305, t);
+      amp = -0.28 + 0.80 * u; // -0.28 -> +0.52
+      phase = "DUB · S2";
+    }} else if (t < 0.395) {{
+      // DUB relaxation into brief post-S2 contraction
+      const u = smoothstep(0.305, 0.395, t);
+      amp = 0.52 - 0.70 * u; // +0.52 -> -0.18
+      phase = "DUB · S2";
+    }} else if (t < 0.56) {{
+      // Smooth elastic relaxation to resting diastolic baseline
+      const u = smoothstep(0.395, 0.56, t);
+      amp = -0.18 * (1 - u);
+      phase = "Diastole";
+    }} else {{
+      // Calm diastolic pause between beats
+      amp = 0;
+      phase = "Diastole";
+    }}
+
+    return {{ amp, phase }};
+  }}
+
+  // -------------------------------------------------------------------------
+  // Web Audio API Realistic Heartbeat Synthesizer (Muted Until User Clicks)
+  // -------------------------------------------------------------------------
+  let audioCtx = null;
+  let masterFilter = null;
+  let masterGain = null;
+  let noiseBuffer = null;
+  let soundEnabled = false;
+
+  function ensureAudioEngine() {{
+    if (audioCtx) return audioCtx;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+
+    audioCtx = new AudioCtor();
+
+    // Warm stethoscope-style low-pass filter (~180 Hz)
+    masterFilter = audioCtx.createBiquadFilter();
+    masterFilter.type = "lowpass";
+    masterFilter.frequency.value = 185;
+    masterFilter.Q.value = 0.8;
+
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.82;
+
+    masterFilter.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+
+    // Pre-generate short noise buffer for soft valve-closure acoustic texture
+    const len = Math.floor(audioCtx.sampleRate * 0.22);
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const ch = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) {{
+      ch[i] = (Math.random() * 2 - 1) * 0.45;
+    }}
+    return audioCtx;
+  }}
+
+  function playHeartThump(kind) {{
+    if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+    const now = audioCtx.currentTime;
+    const isLub = kind === "lub";
+
+    // Acoustic characteristics approximating real S1 (LUB) and S2 (DUB)
+    const startFreq = isLub ? 60 : 82;
+    const endFreq = isLub ? 36 : 49;
+    const duration = isLub ? 0.145 : 0.100;
+    const peakGain = isLub ? 0.90 : 0.68;
+
+    // 1. Primary low-frequency myocardial thump oscillator
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peakGain, now + (isLub ? 0.016 : 0.011));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(masterFilter);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+
+    // 2. Subtle sub-harmonic body resonance
+    const sub = audioCtx.createOscillator();
+    const subGain = audioCtx.createGain();
+    sub.type = "triangle";
+    sub.frequency.setValueAtTime(startFreq * 0.72, now);
+    sub.frequency.exponentialRampToValueAtTime(endFreq * 0.72, now + duration);
+
+    subGain.gain.setValueAtTime(0.0001, now);
+    subGain.gain.linearRampToValueAtTime(peakGain * 0.30, now + 0.014);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.92);
+
+    sub.connect(subGain);
+    subGain.connect(masterFilter);
+    sub.start(now);
+    sub.stop(now + duration + 0.02);
+
+    // 3. Soft band-limited valve-closure transient
+    if (noiseBuffer) {{
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = isLub ? 95 : 132;
+      bp.Q.value = 1.6;
+
+      const nGain = audioCtx.createGain();
+      nGain.gain.setValueAtTime(0.0001, now);
+      nGain.gain.linearRampToValueAtTime(isLub ? 0.14 : 0.11, now + 0.008);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.65);
+
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(masterFilter);
+      noise.start(now);
+      noise.stop(now + duration * 0.75);
+    }}
+  }}
+
+  btnSound.addEventListener("click", async () => {{
+    const ctx = ensureAudioEngine();
+    if (!ctx) {{
+      soundLabel.textContent = "No Audio";
+      btnSound.disabled = true;
+      return;
+    }}
+    soundEnabled = !soundEnabled;
+    if (soundEnabled && ctx.state === "suspended") {{
+      try {{
+        await ctx.resume();
+      }} catch (_e) {{
+        soundEnabled = false;
+      }}
+    }}
+    btnSound.classList.toggle("active", soundEnabled);
+    btnSound.setAttribute("aria-pressed", String(soundEnabled));
+    soundLabel.textContent = soundEnabled ? "Sound On" : "Sound Off";
+    iconSoundOn.style.display = soundEnabled ? "block" : "none";
+    iconSoundOff.style.display = soundEnabled ? "none" : "block";
+  }});
+
+  // -------------------------------------------------------------------------
+  // Anatomical GPU Morph Target Builder (Runs Once at Model Load)
+  // -------------------------------------------------------------------------
+  function buildAnatomicalMorphTarget(mesh) {{
+    const geom = mesh.geometry;
+    const pos = geom.attributes.position;
+    if (!pos) return false;
+
+    geom.computeBoundingBox();
+    const bb = geom.boundingBox;
+    const minY = bb.min.y;
+    const maxY = bb.max.y;
+    const height = Math.max(maxY - minY, 1e-4);
+    const cx = (bb.min.x + bb.max.x) * 0.5;
+    const cy = minY + height * 0.36; // anatomical ventricular centroid
+    const cz = (bb.min.z + bb.max.z) * 0.5;
+
+    const target = new Float32Array(pos.count * 3);
+
+    for (let i = 0; i < pos.count; i++) {{
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+
+      // Normalized vertical position: 0 = apex (bottom), 1 = great vessels (top)
+      const yNorm = (y - minY) / height;
+
+      // Fullest expansion/contraction across ventricles & mid-myocardium (0.14–0.66).
+      // Great vessels (aortic arch, vena cava) above yNorm ~0.78 stay nearly anchored.
+      const lowerMask = smoothstep(0.02, 0.24, yNorm);
+      const upperFade = 1.0 - smoothstep(0.60, 0.88, yNorm);
+      const ventricularWeight = 0.10 + 0.90 * (0.28 + 0.72 * lowerMask) * upperFade;
+
+      // Directional radial outward vector from ventricular center
+      const dx = x - cx;
+      const dy = y - cy;
+      const dz = z - cz;
+
+      // Real hearts expand more laterally & anterior-posteriorly than vertically
+      const radialStrength = 0.056 * ventricularWeight;
+      const verticalStrength = 0.022 * ventricularWeight;
+
+      target[i * 3]     = x + dx * radialStrength;
+      target[i * 3 + 1] = y + dy * verticalStrength;
+      target[i * 3 + 2] = z + dz * radialStrength * 1.12;
+    }}
+
+    const morphAttr = new THREE.BufferAttribute(target, 3);
+    morphAttr.name = "heartbeat_expansion";
+    geom.morphAttributes.position = [morphAttr];
+    geom.morphTargetsRelative = false;
+
+    mesh.updateMorphTargets();
+    if (mesh.material) {{
+      mesh.material.needsUpdate = true;
+    }}
+    return mesh.morphTargetInfluences && mesh.morphTargetInfluences.length > 0;
   }}
 
   if (!hasWebGL()) {{
@@ -422,7 +757,7 @@ def build_heart_viewer_html(
     controls.rotateSpeed = 0.85;
     controls.zoomSpeed = 0.85;
     controls.autoRotate = true;
-    controls.autoRotateSpeed = 1.25;
+    controls.autoRotateSpeed = 1.15;
     controls.touches = {{
       ONE: THREE.TOUCH.ROTATE,
       TWO: THREE.TOUCH.DOLLY_ROTATE,
@@ -493,6 +828,8 @@ def build_heart_viewer_html(
       new ResizeObserver(resize).observe(root);
     }}
 
+    let baseScale = new THREE.Vector3(1, 1, 1);
+
     function frameModel(object) {{
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
@@ -501,20 +838,21 @@ def build_heart_viewer_html(
       // Recenter model at origin
       object.position.sub(center);
 
-      // Normalize scale so tallest dimension is ~2.8 scene units
+      // Normalize scale so tallest dimension is ~2.78 scene units
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
-      const scale = 2.8 / maxDim;
+      const scale = 2.78 / maxDim;
       object.scale.multiplyScalar(scale);
+      baseScale.copy(object.scale);
 
       // Position floor shadow just below the heart base
       const scaledBox = new THREE.Box3().setFromObject(object);
-      shadowPlane.position.y = scaledBox.min.y - 0.12;
+      shadowPlane.position.y = scaledBox.min.y - 0.14;
 
       const sphere = scaledBox.getBoundingSphere(new THREE.Sphere());
       const fovRad = THREE.MathUtils.degToRad(camera.fov);
       const fitHeight = sphere.radius / Math.sin(fovRad / 2);
       const fitWidth = fitHeight / Math.max(camera.aspect, 0.7);
-      const dist = Math.max(fitHeight, fitWidth) * 0.92;
+      const dist = Math.max(fitHeight, fitWidth) * 0.94;
 
       defaultCameraPos = new THREE.Vector3(0.45, 0.25, dist);
       camera.position.copy(defaultCameraPos);
@@ -543,6 +881,8 @@ def build_heart_viewer_html(
       glbUrl,
       (gltf) => {{
         const model = gltf.scene;
+        const morphMeshes = [];
+
         model.traverse((child) => {{
           if (child.isMesh) {{
             child.castShadow = true;
@@ -550,6 +890,9 @@ def build_heart_viewer_html(
             if (child.material) {{
               child.material.envMapIntensity = 0.85;
               child.material.needsUpdate = true;
+            }}
+            if (buildAnatomicalMorphTarget(child)) {{
+              morphMeshes.push(child);
             }}
           }}
         }});
@@ -564,13 +907,67 @@ def build_heart_viewer_html(
         canvas.classList.add("ready");
         controlsWrap.classList.add("ready");
         hintPill.classList.add("ready");
+        phasePill.classList.add("ready");
 
-        function animate() {{
+        // Single master heartbeat clock synchronizing deformation + audio
+        let prevTimeMs = performance.now();
+        let cycleTime = 0;
+        let lubFired = false;
+        let dubFired = false;
+        let lastPhase = "";
+
+        function animate(nowMs) {{
           requestAnimationFrame(animate);
+
+          // Clamp delta to avoid sudden bursts after background tab throttling
+          const dt = Math.min((nowMs - prevTimeMs) * 0.001, 0.08);
+          prevTimeMs = nowMs;
+
+          cycleTime += dt;
+          if (cycleTime >= BEAT_PERIOD) {{
+            cycleTime %= BEAT_PERIOD;
+            lubFired = false;
+            dubFired = false;
+          }}
+
+          // Audio triggers locked directly to visual cycle timestamps
+          if (!lubFired && cycleTime >= LUB_TRIGGER) {{
+            lubFired = true;
+            playHeartThump("lub");
+          }}
+          if (!dubFired && cycleTime >= DUB_TRIGGER) {{
+            dubFired = true;
+            playHeartThump("dub");
+          }}
+
+          const {{ amp, phase }} = evaluateCardiacCycle(cycleTime);
+
+          // Apply anatomical ventricular morph target deformation on GPU
+          for (let i = 0; i < morphMeshes.length; i++) {{
+            morphMeshes[i].morphTargetInfluences[0] = amp;
+          }}
+
+          // Very subtle complementary anisotropic volume breathing (~1.0% - 1.4%)
+          model.scale.set(
+            baseScale.x * (1.0 + amp * 0.012),
+            baseScale.y * (1.0 + amp * 0.006),
+            baseScale.z * (1.0 + amp * 0.014)
+          );
+
+          // Subtle status badge & phase indicator sync
+          if (phase !== lastPhase) {{
+            lastPhase = phase;
+            phasePill.textContent = phase;
+            const isBeat = phase !== "Diastole";
+            phasePill.classList.toggle("active-phase", isBeat);
+            modeBadge.classList.toggle("beat-lub", phase === "LUB · S1");
+            modeBadge.classList.toggle("beat-dub", phase === "DUB · S2");
+          }}
+
           controls.update();
           renderer.render(scene, camera);
         }}
-        animate();
+        requestAnimationFrame(animate);
       }},
       (xhr) => {{
         if (xhr.lengthComputable && xhr.total > 0) {{
