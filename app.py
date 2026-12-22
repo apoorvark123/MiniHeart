@@ -223,7 +223,7 @@ def load_heart_data_uri(path: str, mtime: float) -> str:
 
 css_text = load_css(CSS_PATH)
 if css_text:
-    st.markdown(f"<style>{css_text}</style>", unsafe_allow_html=True)
+    st.html(f"<style>{css_text}</style>")
 
 heart_mtime = HEART_IMG_PATH.stat().st_mtime if HEART_IMG_PATH.exists() else 0.0
 heart_data_uri = load_heart_data_uri(str(HEART_IMG_PATH), heart_mtime)
@@ -284,20 +284,22 @@ def build_metrics_bar_chart(eval_data: dict, chart_title: str) -> go.Figure:
             text=[f"{value:.2f}%" for value in values],
             textposition="outside",
             textfont={"color": "#1C2621", "size": 12},
+            cliponaxis=False,
         )
     )
     fig.update_layout(
-        title={"text": chart_title, "font": {"size": 15, "color": "#1C2621"}},
+        title={"text": chart_title, "font": {"size": 14.5, "color": "#1C2621"}, "x": 0.02, "xanchor": "left"},
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
+        autosize=True,
         height=310,
-        margin=dict(l=20, r=20, t=50, b=28),
-        xaxis={"tickfont": {"color": "#394841"}, "showgrid": False, "linecolor": "#D4DDD5"},
+        margin=dict(l=44, r=18, t=52, b=34),
+        xaxis={"tickfont": {"color": "#394841", "size": 11.5}, "showgrid": False, "linecolor": "#D4DDD5"},
         yaxis={
-            "range": [0, 110],
+            "range": [0, 112],
             "ticksuffix": "%",
             "gridcolor": "#E6ECE7",
-            "tickfont": {"color": "#5F6E66"},
+            "tickfont": {"color": "#5F6E66", "size": 11},
         },
         font={"family": "Instrument Sans, Segoe UI, sans-serif"},
     )
@@ -318,12 +320,14 @@ def build_confusion_matrix_chart(matrix: list[list[int]], chart_title: str) -> g
         )
     )
     matrix_fig.update_layout(
-        title={"text": chart_title, "font": {"size": 15, "color": "#1C2621"}},
+        title={"text": chart_title, "font": {"size": 14.5, "color": "#1C2621"}, "x": 0.02, "xanchor": "left"},
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
+        autosize=True,
         height=310,
-        margin=dict(l=20, r=20, t=50, b=28),
-        yaxis={"autorange": "reversed"},
+        margin=dict(l=102, r=20, t=52, b=38),
+        xaxis={"tickfont": {"size": 11, "color": "#394841"}},
+        yaxis={"autorange": "reversed", "tickfont": {"size": 11, "color": "#394841"}},
         font={"family": "Instrument Sans, Segoe UI, sans-serif", "color": "#1C2621"},
     )
     return matrix_fig
@@ -352,22 +356,23 @@ def render_evaluation_block(eval_data: dict, heading: str, badge_text: str, char
         """
     )
 
-    cards = st.columns(4, gap="medium")
-    for col, (label, key, tone) in zip(cards, metric_labels):
-        value = max(0.0, min(float(eval_data.get(key, 0.0)), 1.0))
-        pct = value * 100
-        with col:
-            render_html(
-                f"""
-                <article class="metric-card">
-                  <span class="metric-label">{label}</span>
-                  <div class="metric-value">{pct:.2f}<span>%</span></div>
-                  <div class="metric-bar"><i style="width:{pct:.2f}%;background:{tone}"></i></div>
-                </article>
-                """
-            )
+    with st.container(key=f"metrics_grid_{chart_key}"):
+        cards = st.columns(4, gap="medium")
+        for col, (label, key, tone) in zip(cards, metric_labels):
+            value = max(0.0, min(float(eval_data.get(key, 0.0)), 1.0))
+            pct = value * 100
+            with col:
+                render_html(
+                    f"""
+                    <article class="metric-card">
+                      <span class="metric-label">{label}</span>
+                      <div class="metric-value">{pct:.2f}<span>%</span></div>
+                      <div class="metric-bar"><i style="width:{pct:.2f}%;background:{tone}"></i></div>
+                    </article>
+                    """
+                )
 
-    chart_col, matrix_col = st.columns([1.25, 0.75], gap="large")
+    chart_col, matrix_col = st.columns([1.2, 0.8], gap="medium", vertical_alignment="top")
     with chart_col:
         bar_fig = build_metrics_bar_chart(eval_data, f"Evaluation Metrics (Threshold {threshold:.4g})")
         st.plotly_chart(
@@ -402,7 +407,7 @@ def render_evaluation_block(eval_data: dict, heading: str, badge_text: str, char
 active_page = st.session_state["active_page"]
 
 with st.container(key="top_nav"):
-    brand_col, nav_col = st.columns([0.30, 0.70], vertical_alignment="center")
+    brand_col, nav_col = st.columns([0.28, 0.72], gap="medium", vertical_alignment="center")
     with brand_col:
         render_html(
             """
@@ -417,7 +422,7 @@ with st.container(key="top_nav"):
             """
         )
     with nav_col:
-        tab_cols = st.columns([0.72, 1.48, 1.32, 1.02], gap="small")
+        tab_cols = st.columns([0.78, 1.42, 1.28, 1.02], gap="small", vertical_alignment="center")
         for idx, (col, (page_name, _)) in enumerate(zip(tab_cols, PAGES)):
             is_active = active_page == page_name
             btn_key = f"nav_active_{idx}" if is_active else f"nav_tab_{idx}"
@@ -436,7 +441,7 @@ with st.container(key="top_nav"):
 # ---------------------------------------------------------------------------
 render_html('<div id="section-home" class="page-anchor home-anchor"></div>')
 
-hero_left, hero_right = st.columns([1.12, 0.88], gap="large", vertical_alignment="center")
+hero_left, hero_right = st.columns([1.0, 1.0], gap="large", vertical_alignment="center")
 
 with hero_left:
     render_html(
@@ -483,7 +488,7 @@ with hero_right:
             st.iframe(
                 viewer_html,
                 width="stretch",
-                height=420,
+                height=400,
                 alt="Interactive 3D anatomical human heart model with orbit rotation and zoom",
             )
         else:
@@ -562,7 +567,7 @@ render_html(
     """
 )
 
-left, right = st.columns([1.15, 0.85], gap="large")
+left, right = st.columns([1.08, 0.92], gap="large", vertical_alignment="top")
 
 uploader_ver = int(st.session_state.get("dw_uploader_version", 0))
 uploader_key = f"heart_sound_upload_{uploader_ver}"
@@ -573,7 +578,7 @@ audio_error: str | None = None
 audio_valid = False
 
 with left:
-    with st.container(key="upload_panel", border=True):
+    with st.container(key="upload_panel", border=True, height="stretch"):
         render_html(
             """
             <div class="panel-heading">
@@ -733,7 +738,7 @@ except Exception:
     active_threshold_preview = None
 
 with right:
-    with st.container(key="result_panel", border=True):
+    with st.container(key="result_panel", border=True, height="stretch"):
         render_html(
             """
             <div class="panel-heading">

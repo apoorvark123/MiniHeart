@@ -1566,3 +1566,292 @@ div[class*="st-key-nav_active_"] button {
     align-items: flex-start;
   }
 }
+
+/* ===========================================================================
+   Global Alignment & Responsive Audit Precision Pass
+   Covers 1440px / 1280px / 1024px / 768px / 390px
+=========================================================================== */
+
+/* Consistent horizontal centering & max width */
+.block-container,
+[data-testid="stMainBlockContainer"] {
+  max-width: 1220px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Prevent horizontal overflow inside flex & column containers at every width */
+[data-testid="stHorizontalBlock"],
+[data-testid="stColumn"],
+[data-testid="column"],
+[data-testid="stVerticalBlock"],
+[data-testid="stElementContainer"],
+[data-testid="stPlotlyChart"],
+.st-key-upload_panel,
+.st-key-result_panel,
+.st-key-anatomy_3d_card {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Remove phantom vertical gaps added by Streamlit inside top navbar */
+.st-key-top_nav {
+  padding: 0.45rem 0.9rem !important;
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.st-key-top_nav [data-testid="stVerticalBlock"] {
+  gap: 0 !important;
+}
+
+.st-key-top_nav [data-testid="stElementContainer"] {
+  margin: 0 !important;
+}
+
+.st-key-top_nav [data-testid="stHorizontalBlock"] {
+  align-items: center !important;
+}
+
+.st-key-top_nav [data-testid="stButton"] button {
+  min-height: 38px !important;
+  height: 38px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+}
+
+/* Tighten phantom bottom margin in hero left column for true vertical centering */
+.hero-copy {
+  padding: 0 !important;
+}
+
+.hero-lead {
+  margin: 0 0 1.25rem 0 !important;
+}
+
+.st-key-hero_cta_wrap {
+  margin: 0 0 1rem 0 !important;
+}
+
+.st-key-hero_cta_wrap [data-testid="stVerticalBlock"] {
+  gap: 0 !important;
+}
+
+/* Equal-height Diagnostic Workspace cards with bottom-aligned Backend status */
+.st-key-upload_panel,
+.st-key-result_panel {
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.st-key-upload_panel > div,
+.st-key-result_panel > div {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.st-key-result_panel [data-testid="stVerticalBlock"],
+.st-key-upload_panel [data-testid="stVerticalBlock"] {
+  gap: 0.65rem !important;
+  flex: 1 1 auto;
+}
+
+.st-key-result_panel [data-testid="stElementContainer"]:last-child {
+  margin-top: auto !important;
+}
+
+.dw-idle-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+}
+
+/* Center radial confidence gauge & balanced result rhythm */
+.st-key-result_panel [data-testid="stPlotlyChart"] {
+  display: flex;
+  justify-content: center;
+  width: 100% !important;
+}
+
+/* Consistent metric card grid heights & spacing */
+div[class*="st-key-metrics_grid_"] {
+  margin-bottom: 1rem !important;
+}
+
+div[class*="st-key-metrics_grid_"] [data-testid="stHorizontalBlock"] {
+  align-items: stretch !important;
+}
+
+div[class*="st-key-metrics_grid_"] [data-testid="stColumn"],
+div[class*="st-key-metrics_grid_"] [data-testid="column"] {
+  display: flex !important;
+}
+
+div[class*="st-key-metrics_grid_"] [data-testid="stVerticalBlock"],
+div[class*="st-key-metrics_grid_"] [data-testid="stElementContainer"],
+div[class*="st-key-metrics_grid_"] [data-testid="stMarkdown"] {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.metric-card {
+  height: 100% !important;
+  margin-bottom: 0 !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Symmetric About & Info cards */
+.about-overview {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+}
+
+.info-split {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+}
+
+.pipeline-step {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Tablet breakpoint (1024px & 768px): clean 2x2 metric grid & tidy navbar */
+@media (max-width: 1024px) {
+  .block-container,
+  [data-testid="stMainBlockContainer"] {
+    padding-left: 1.25rem !important;
+    padding-right: 1.25rem !important;
+  }
+
+  div[class*="st-key-metrics_grid_"] [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+  }
+
+  div[class*="st-key-metrics_grid_"] [data-testid="stColumn"],
+  div[class*="st-key-metrics_grid_"] [data-testid="column"] {
+    flex: 1 1 calc(50% - 12px) !important;
+    min-width: calc(50% - 12px) !important;
+  }
+
+  .about-overview,
+  .info-split {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Narrow tablet / phone (<= 768px): clean stacked navbar, hero, and footer */
+@media (max-width: 768px) {
+  .st-key-top_nav {
+    position: relative !important;
+    top: 0 !important;
+    padding: 0.7rem !important;
+  }
+
+  .st-key-top_nav [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .st-key-top_nav [data-testid="stButton"] button {
+    font-size: 12px !important;
+    padding: 0.38rem 0.5rem !important;
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+
+  .spec-row {
+    width: 100%;
+    justify-content: center;
+    border-radius: 14px;
+    padding: 8px 10px;
+  }
+
+  .site-footer {
+    text-align: center;
+    padding: 1.35rem 1.15rem;
+  }
+
+  .footer-top {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .medical-disclaimer {
+    text-align: left;
+  }
+}
+
+/* Small mobile (390px): single-column cards, zero horizontal scroll */
+@media (max-width: 520px) {
+  .block-container,
+  [data-testid="stMainBlockContainer"] {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+
+  div[class*="st-key-metrics_grid_"] [data-testid="stColumn"],
+  div[class*="st-key-metrics_grid_"] [data-testid="column"] {
+    flex: 1 1 100% !important;
+    min-width: 100% !important;
+  }
+
+  .st-key-top_nav > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  .st-key-top_nav > div > [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  .st-key-top_nav [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+
+  .nav-brand {
+    justify-content: center;
+    width: 100%;
+    margin-bottom: 4px;
+  }
+
+  .metric-card {
+    padding: 1rem 1.05rem;
+  }
+
+  .st-key-upload_panel,
+  .st-key-result_panel {
+    padding: 15px !important;
+  }
+
+  .st-key-anatomy_3d_card iframe {
+    height: 340px !important;
+  }
+
+  .dw-result-heading {
+    font-size: 23px;
+  }
+}

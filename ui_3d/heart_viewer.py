@@ -300,13 +300,30 @@ def build_heart_viewer_html(
     border-color: rgba(27, 67, 50, 0.30);
   }}
 
-  @media (max-width: 480px) {{
+  @media (max-width: 520px) {{
     .phase-pill {{
       display: none;
     }}
+    .mode-badge {{
+      top: 8px;
+      left: 8px;
+      padding: 3px 8px;
+      font-size: 9.5px;
+    }}
+    .controls {{
+      top: 8px;
+      right: 8px;
+      gap: 4px;
+      max-width: calc(100% - 120px);
+    }}
     .ctrl-btn {{
-      padding: 4px 8px;
-      font-size: 10.5px;
+      padding: 4px 7px;
+      font-size: 10px;
+    }}
+    .hint-pill {{
+      font-size: 9.5px;
+      padding: 3px 8px;
+      bottom: 8px;
     }}
   }}
 
@@ -840,7 +857,7 @@ def build_heart_viewer_html(
 
       // Normalize scale so tallest dimension is ~2.78 scene units
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
-      const scale = 2.78 / maxDim;
+      const scale = 2.92 / maxDim;
       object.scale.multiplyScalar(scale);
       baseScale.copy(object.scale);
 
@@ -852,9 +869,9 @@ def build_heart_viewer_html(
       const fovRad = THREE.MathUtils.degToRad(camera.fov);
       const fitHeight = sphere.radius / Math.sin(fovRad / 2);
       const fitWidth = fitHeight / Math.max(camera.aspect, 0.7);
-      const dist = Math.max(fitHeight, fitWidth) * 0.94;
+      const dist = Math.max(fitHeight, fitWidth) * 0.88;
 
-      defaultCameraPos = new THREE.Vector3(0.45, 0.25, dist);
+      defaultCameraPos = new THREE.Vector3(0.0, 0.08, dist);
       camera.position.copy(defaultCameraPos);
       controls.target.copy(defaultTarget);
       controls.minDistance = sphere.radius * 1.45;
